@@ -31,7 +31,14 @@ import { readStrings, setString, addString } from './strings.js';
 import { readRegions, addRegion, modifyRegions, deleteRegions } from './regions.js';
 import { readCameras, addCamera, deleteCameras } from './cameras.js';
 import { readSounds } from './sounds.js';
-import { readTerrain } from './terrain.js';
+import {
+  readTerrain,
+  readHeightmap,
+  setTerrainHeight,
+  importHeightmap,
+  setTerrainWater,
+  setTerrainTexture,
+} from './terrain.js';
 import { readTriggers } from './triggers.js';
 import { readImports } from './imports.js';
 import { listDoodads, placeDoodad, modifyDoodads, deleteDoodads } from './doodads.js';
@@ -75,7 +82,7 @@ function fail(err: unknown) {
 }
 
 const server = new McpServer(
-  { name: 'wc3-mcp', version: '1.1.0' },
+  { name: 'wc3-mcp', version: '1.2.0' },
   {
     instructions: [
       'wc3-mcp edits Warcraft III .w3x/.w3m map files directly on disk (offline file surgery; the',
@@ -102,6 +109,13 @@ const server = new McpServer(
       'before every write and refuses maps the parser cannot reproduce, so triggers cannot be corrupted.',
       'The editor compiles GUI triggers into the map script on its next save - after a GUI edit, tell',
       'the user to open the map and Save once before playtesting that change.',
+      '',
+      'TERRAIN: wc3_read_terrain summarizes war3map.w3e and wc3_read_heightmap returns a Z grid to',
+      'orient on. Reshape it with wc3_set_terrain_height (absolute height, delta, falloff, smoothing,',
+      'cliff layer), stamp a whole grid with wc3_import_heightmap (e.g. real elevation data), add',
+      'rivers/lakes with wc3_set_terrain_water, and paint ground tiles with wc3_set_terrain_texture.',
+      'Coords are world units: a 64x64 map spans about -4032..4032 per axis and flat ground is 0.',
+      'Terrain is a 128-unit tilepoint grid, so shapes are smooth but stepped; use falloff + smoothing.',
       '',
       'EDIT WITH THE EDITOR CLOSED: the user must close the map in the World Editor before you edit it on',
       'disk, then reopen to see changes - an open editor keeps its own copy and overwrites yours on its',
@@ -741,12 +755,152 @@ server.registerTool(
   {
     title: 'Read terrain summary',
     description:
-      'Summarize war3map.w3e: tileset, ground/cliff tileset list, tilepoint dimensions, world size, and height/water ranges.',
+      'Summarize war3map.w3e: tileset, ground/cliff tileset list, tilepoint dimensions, world size and bounds, height/water ranges, and the cliff layers in use.',
     inputSchema: { mapPath: MAP_PATH },
   },
   async ({ mapPath }) => {
     try {
       return await readTool(mapPath, readTerrain);
+    } catch (e) {
+      return fail(e);
+    }
+  },
+);
+
+// ===========================================================================
+// Terrain editing (war3map.w3e)
+// ===========================================================================
+const TERRAIN_RECT = z
+  .object({
+    left: z.number().describe('World X of the west edge'),
+    right: z.number().describe('World X of the east edge'),
+    bottom: z.number().describe('World Y of the south edge'),
+    top: z.number().describe('World Y of the north edge'),
+  })
+  .describe('World-coordinate rectangle (same coordinates units/cameras use). Omit to cover the whole map.')
+  .optional();
+
+server.registerTool(
+  'wc3_read_heightmap',
+  {
+    title: 'Read the terrain height grid',
+    description:
+      'Sample war3map.w3e into a grid of surface heights (world Z, 0.25 resolution) plus per-tile water levels. Rows increase from bottom to top, columns from left to right, sampled every `stride` tilepoints. Use this to see the current shape before reshaping it, or to read back what a previous edit produced.',
+    inputSchema: {
+      mapPath: MAP_PATH,
+      rect: TERRAIN_RECT,
+      stride: z.number().int().positive().optional().describe('Sample every N tilepoints (default: chosen so no side exceeds 64 samples)'),
+    },
+  },
+  async ({ mapPath, rect, stride }) => {
+    try {
+      return await readTool(mapPath, (map) => readHeightmap(map, { rect, stride }));
+    } catch (e) {
+      return fail(e);
+    }
+  },
+);
+
+server.registerTool(
+  'wc3_set_terrain_height',
+  {
+    title: 'Raise, lower or smooth terrain',
+    description:
+      'Reshape terrain over a world-coordinate rect: set an absolute surface height, add/reduce a delta, set the cliff layer, taper the change at the edges (falloff), and smooth the result. Heights are world Z units: a 64x64 map spans about -4032..4032 on each axis and flat ground is 0. Mountains are usually 200-800; layerHeight 2 is base ground and higher values raise a cliff tier (+128 each). Saves the map.',
+    inputSchema: {
+      mapPath: MAP_PATH,
+      rect: TERRAIN_RECT,
+      height: z.number().optional().describe('Absolute surface Z to bring the area to (e.g. 400 for a hill top)'),
+      delta: z.number().optional().describe('Relative change added to the current surface Z (negative lowers)'),
+      falloff: z.number().optional().describe('Taper the edit to zero over this fraction (0-1) of the region, measured from its edge — avoids a hard step'),
+      smooth: z.number().int().min(0).optional().describe('Box-blur passes after the edit (1-3 softens stair-stepping)'),
+      layerHeight: z.number().int().min(0).max(15).optional().describe('Cliff layer for the area (2 = base ground; higher raises a cliff tier)'),
+      outPath: OUT_PATH,
+    },
+  },
+  async ({ mapPath, rect, height, delta, falloff, smooth, layerHeight, outPath }) => {
+    try {
+      return await writeTool(mapPath, outPath, (map) =>
+        setTerrainHeight(map, { rect, height, delta, falloff, smooth, layerHeight }),
+      );
+    } catch (e) {
+      return fail(e);
+    }
+  },
+);
+
+server.registerTool(
+  'wc3_import_heightmap',
+  {
+    title: 'Import a heightmap grid',
+    description:
+      'Stamp a height grid (e.g. sampled from real-world elevation data) onto the terrain over a rect. `heights` is an array of rows of world-Z numbers, bottom row first; it does NOT need to match the map size — it is resampled bilinearly across the rect. mode "replace" sets the surface to the grid, "add" offsets the existing terrain by it. Saves the map.',
+    inputSchema: {
+      mapPath: MAP_PATH,
+      heights: z.array(z.array(z.number())).describe('Rows of surface Z (world units); row 0 = bottom of the rect'),
+      rect: TERRAIN_RECT,
+      mode: z.enum(['replace', 'add']).default('replace').describe('Replace the surface height, or add the grid to it'),
+      smooth: z.number().int().min(0).optional().describe('Box-blur passes after the import (softens the grid steps)'),
+      outPath: OUT_PATH,
+    },
+  },
+  async ({ mapPath, heights, rect, mode, smooth, outPath }) => {
+    try {
+      return await writeTool(mapPath, outPath, (map) =>
+        importHeightmap(map, { heights, rect, mode, smooth }),
+      );
+    } catch (e) {
+      return fail(e);
+    }
+  },
+);
+
+server.registerTool(
+  'wc3_set_terrain_water',
+  {
+    title: 'Set or clear water',
+    description:
+      'Turn water on over a rect at a given level (world Z), or clear it. Water renders where the terrain surface is below the level, so a river is "level slightly above the carved bed". Saves the map.',
+    inputSchema: {
+      mapPath: MAP_PATH,
+      rect: TERRAIN_RECT,
+      level: z.number().optional().describe('Water surface Z in world units (required when enabling)'),
+      enabled: z.boolean().default(true).describe('false clears water over the rect'),
+      outPath: OUT_PATH,
+    },
+  },
+  async ({ mapPath, rect, level, enabled, outPath }) => {
+    try {
+      return await writeTool(mapPath, outPath, (map) =>
+        setTerrainWater(map, { rect, level, enabled }),
+      );
+    } catch (e) {
+      return fail(e);
+    }
+  },
+);
+
+server.registerTool(
+  'wc3_set_terrain_texture',
+  {
+    title: 'Paint terrain textures',
+    description:
+      'Set the ground/cliff tile over a rect. groundTile is a 4-char code from the map\'s own tile list (wc3_read_terrain lists them, e.g. "Ldrt" dirt, "Lgrs" grass) or its index; the tile must already be in the list. groundVariation/cliffVariation add texture randomness. Saves the map.',
+    inputSchema: {
+      mapPath: MAP_PATH,
+      rect: TERRAIN_RECT,
+      groundTile: z.union([z.string(), z.number()]).optional().describe('4-char ground tile code from the map\'s tile list, or its index'),
+      cliffTile: z.union([z.string(), z.number()]).optional().describe('4-char cliff tile code, or its index'),
+      groundVariation: z.number().int().min(0).max(31).optional(),
+      cliffVariation: z.number().int().min(0).max(7).optional(),
+      outPath: OUT_PATH,
+    },
+  },
+  async ({ mapPath, rect, groundTile, cliffTile, groundVariation, cliffVariation, outPath }) => {
+    try {
+      return await writeTool(mapPath, outPath, (map) =>
+        setTerrainTexture(map, { rect, groundTile, cliffTile, groundVariation, cliffVariation }),
+      );
     } catch (e) {
       return fail(e);
     }

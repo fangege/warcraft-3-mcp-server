@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>城池地形预览</title>
+<style>
+  :root {
+    --bg: #14161a; --panel: #1d2027; --line: #2e333d; --text: #dfe4ec;
+    --dim: #8d97a8; --accent: #e0b060; --water: #3f7fb8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  header { padding: 14px 18px 10px; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0 0 10px; font-size: 16px; font-weight: 600; letter-spacing: .02em; }
+  h1 small { color: var(--dim); font-weight: 400; margin-left: 8px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+  .field { display: flex; align-items: center; gap: 6px; }
+  .field > span { color: var(--dim); font-size: 12px; }
+  input[type="text"] {
+    background: #0f1114; border: 1px solid var(--line); color: var(--text);
+    border-radius: 4px; padding: 6px 9px; width: 150px; font: inherit;
+  }
+  input[type="text"]:focus { outline: none; border-color: var(--accent); }
+  input[type="range"] { width: 110px; accent-color: var(--accent); }
+  select, button {
+    background: #0f1114; border: 1px solid var(--line); color: var(--text);
+    border-radius: 4px; padding: 6px 9px; font: inherit;
+  }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #1a1409; border-color: var(--accent); font-weight: 600; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; padding: 18px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .canvas-wrap {
+    position: relative; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 6px; padding: 10px; display: flex; justify-content: center;
+  }
+  canvas { width: 100%; max-width: 720px; height: auto; display: block; border-radius: 3px; image-rendering: auto; }
+  aside { display: flex; flex-direction: column; gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
+  .card h2 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); font-weight: 600; }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
+  dt { color: var(--dim); font-size: 12px; }
+  dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .tag { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 11px; border: 1px solid var(--line); }
+  .tag.mountain { color: #cfd3c4; } .tag.river { color: #8ec2ea; }
+  .tag.plain { color: #cfc58f; } .tag.coastal { color: #8fd6c6; }
+  pre {
+    margin: 0; background: #0f1114; border: 1px solid var(--line); border-radius: 4px;
+    padding: 8px; font-size: 11px; line-height: 1.45; max-height: 190px; overflow: auto;
+    color: #9fb0c6; white-space: pre-wrap; word-break: break-all;
+  }
+  .hint { color: var(--dim); font-size: 11px; margin-top: 6px; }
+  .err { color: #e08a8a; font-size: 12px; min-height: 18px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 11px; color: var(--dim); margin-top: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>城池地形预览 <small>输入城市 id 或中文名，按同一套规则生成魔兽地形</small></h1>
+  <div class="controls">
+    <label class="field"><span>城市</span>
+      <input id="city" type="text" list="citylist" placeholder="如 changsha / 长沙" autocomplete="off">
+      <datalist id="citylist"></datalist>
+    </label>
+    <label class="field"><span>格数</span>
+      <select id="size">
+        <option value="64">64×64</option>
+        <option value="96" selected>96×96</option>
+        <option value="128">128×128</option>
+      </select>
+    </label>
+    <label class="field"><span>垂直夸张</span>
+      <input id="exag" type="range" min="1" max="4" step="0.25" value="2.5">
+      <b id="exagv">2.5×</b>
+    </label>
+    <label class="field"><span>随机偏移</span>
+      <input id="seedoff" type="number" value="0" step="1" style="width:70px;background:#0f1114;border:1px solid var(--line);color:var(--text);border-radius:4px;padding:6px 8px;font:inherit">
+    </label>
+    <button class="primary" id="render">生成</button>
+    <button id="copy">复制高度网格</button>
+  </div>
+  <div class="err" id="err"></div>
+</header>
+
+<main>
+  <div>
+    <div class="canvas-wrap"><canvas id="map" width="720" height="720"></canvas></div>
+    <div class="legend" id="legend"></div>
+  </div>
+  <aside>
+    <div class="card">
+      <h2>城市</h2>
+      <dl id="meta"></dl>
+    </div>
+    <div class="card">
+      <h2>生成参数</h2>
+      <dl id="stats"></dl>
+      <div class="hint" id="scalenote"></div>
+    </div>
+    <div class="card">
+      <h2>wc3_import_heightmap heights</h2>
+      <pre id="json">—</pre>
+      <div class="hint">已降采样到 33 列以内，直接粘进工具参数即可；row 0 是地图南侧。</div>
+    </div>
+  </aside>
+</main>
+
+<script id="city-data" type="application/json">__CITIES__</script>
+<script>
+// ===================== TERRAIN-CORE-START =====================
+// 纯函数，无 DOM 依赖；scripts/verify_preview.mjs 会原样抽出来跑测试。
+const TerrainCore = (() => {
+  const TILE = 128;
+
+  function hash2(x, y, seed) {
+    let h = x * 374761393 + y * 668265263 + seed * 1442695040888963407;
+    h = (h ^ (h >>> 13)) * 1274126177;
+    h = h ^ (h >>> 16);
+    return ((h >>> 0) % 100000) / 100000;
+  }
+  function smooth(t) { return t * t * (3 - 2 * t); }
+  function valueNoise(x, y, seed) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const u = smooth(xf), v = smooth(yf);
+    const a = hash2(xi, yi, seed), b = hash2(xi + 1, yi, seed);
+    const c = hash2(xi, yi + 1, seed), d = hash2(xi + 1, yi + 1, seed);
+    return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+  }
+  function fbm(x, y, seed, oct) {
+    let sum = 0, amp = 1, freq = 1, norm = 0;
+    for (let i = 0; i < oct; i++) {
+      sum += valueNoise(x * freq, y * freq, seed + i * 97) * amp;
+      norm += amp; amp *= 0.5; freq *= 2.03;
+    }
+    return sum / norm;
+  }
+  /** 山脊噪声：|2n-1| 取反，得到沿脊线的高值。 */
+  function ridge(x, y, seed, oct) {
+    let sum = 0, amp = 1, freq = 1, norm = 0;
+    for (let i = 0; i < oct; i++) {
+      const n = 1 - Math.abs(valueNoise(x * freq, y * freq, seed + i * 131) * 2 - 1);
+      sum += n * n * amp; norm += amp; amp *= 0.55; freq *= 2.11;
+    }
+    return sum / norm;
+  }
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const DEG = Math.PI / 180;
+  /** 方位角 -> 单位向量（0=北，90=东；世界坐标 y 向北）。 */
+  const dirOf = (bearing) => [Math.sin(bearing * DEG), Math.cos(bearing * DEG)];
+
+  /**
+   * 从一条城市记录生成地形。
+   * 返回世界单位下的高度网格（行 0 = 南侧），水位、水域掩码、标记点与统计。
+   */
+  function buildTerrain(city, opts) {
+    const size = (opts && opts.size) || 96;
+    const exag = (opts && opts.exaggeration) || 2.5;
+    const seed = ((city.seed | 0) + ((opts && opts.seedOffset) | 0)) | 0;
+    const cols = size, rows = size;
+    const span = (cols - 1) * TILE;
+    const half = span / 2;
+    const mpu = (city.radiusKm * 2000) / span;      // 米 / 世界单位
+    const relief = (city.reliefM * exag) / mpu;     // 取景范围内的高差（世界单位）
+    const heights = new Float32Array(cols * rows);
+    const water = new Uint8Array(cols * rows);
+    const levels = new Float32Array(cols * rows);   // 每格水位（w3e 就是逐格存）
+    const arche = city.archetype;
+    const padR = span * 0.055, blendR = padR * 1.7;
+
+    // --- 1) 基础起伏 -------------------------------------------------------------
+    const baseAmp = arche === 'mountain' ? 0.50 : arche === 'coastal' ? 0.12 : arche === 'river' ? 0.17 : 0.15;
+    const hillDir = city.hills && city.hills.length ? dirOf(city.hills[0].bearing) : [0, 1];
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const x = (col - (cols - 1) / 2) * TILE;
+        const y = (row - (rows - 1) / 2) * TILE;
+        const nx = x / span, ny = y / span;
+        let h = (fbm(nx * 4.0, ny * 4.0, seed, 4) - 0.5) * 2 * relief * baseAmp;
+        h += (fbm(nx * 17, ny * 17, seed + 5, 3) - 0.5) * 6;   // 微观质感
+        if (arche === 'mountain') {
+          // 山脊 + 朝山体方位的抬升，让高地堆在那一侧而不是均匀一片
+          h += (ridge(nx * 2.7, ny * 2.7, seed + 7, 3) - 0.35) * relief * 0.85;
+          const proj = (x * hillDir[0] + y * hillDir[1]) / half;   // -1..1，朝山为正
+          h += Math.max(0, proj) * relief * 0.45;
+        }
+        heights[row * cols + col] = h;
+      }
+    }
+
+    // --- 2) 山体（高斯堆叠） -----------------------------------------------------
+    const hills = city.hills || [];
+    for (const hill of hills) {
+      const peak = (Math.min(hill.heightM, city.reliefM) * exag) / mpu;
+      const [dx, dy] = dirOf(hill.bearing);
+      const cx = dx * half * 0.34, cy = dy * half * 0.34;
+      const sigma = Math.max(half * 0.16, 700);
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          const x = (col - (cols - 1) / 2) * TILE;
+          const y = (row - (rows - 1) / 2) * TILE;
+          const d2 = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+          const g = Math.exp(-d2 / (2 * sigma * sigma));
+          heights[row * cols + col] += peak * g;
+        }
+      }
+    }
+
+    // --- 3) 水位 ------------------------------------------------------------------
+    const sorted = Array.from(heights).sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)];
+    const depth = Math.max(10, relief * 0.16);
+    const hasWater = !!(city.river || city.sea);
+    const waterLevel = arche === 'coastal' ? 0 : median - depth * 0.35;
+
+    // --- 4) 河道 ------------------------------------------------------------------
+    if (city.river) {
+      // 比一格还窄的河会被抹成断续的点，所以最窄按一格算
+      const halfW = Math.max((city.river.widthM / 2) / mpu, TILE * 0.5);
+      const bankW = Math.max(halfW * 1.6, TILE * 0.9);
+      const [ax, ay] = dirOf(city.river.bearing);       // 走向
+      const [px, py] = [ay, -ax];                        // 走向的右手侧（y 轴朝北时，朝北的右手是东）
+      // 河道默认不压城址：偏向山体一侧（城→河→山），无山则取正手侧。
+      // 数据里的 river.offset（-1..1 个半幅）可以显式指定，正负对应右手侧的正负。
+      let offset;
+      if (city.river.offset !== undefined) {
+        offset = city.river.offset * half;
+      } else {
+        const side = hills.length ? Math.sign(dirOf(hills[0].bearing)[0] * px + dirOf(hills[0].bearing)[1] * py) : 1;
+        offset = (side || 1) * (blendR + halfW + TILE * 1.5);
+      }
+      const bend = half * 0.10;
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          const i = row * cols + col;
+          const x = (col - (cols - 1) / 2) * TILE;
+          const y = (row - (rows - 1) / 2) * TILE;
+          const t = x * ax + y * ay;
+          const s = x * px + y * py;
+          const wobble = Math.sin((t / half) * 1.7 + 0.6) * bend + Math.sin((t / half) * 4.3) * bend * 0.3;
+          const dist = Math.abs(s - offset - wobble);
+          if (dist > bankW) continue;
+          const f = dist <= halfW ? 1 : 1 - smooth((dist - halfW) / (bankW - halfW));
+          const target = waterLevel - depth;
+          heights[i] += (target - heights[i]) * f;
+          if (f > 0.92) { water[i] = 1; levels[i] = waterLevel; }
+        }
+      }
+    }
+
+    // --- 5) 海岸（把海侧压到水面以下） -------------------------------------------
+    if (city.sea) {
+      const [sx, sy] = dirOf(city.sea.bearing);
+      const start = half * 0.55, end = half * 0.85;
+      const wobbleAmp = half * 0.10;
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          const i = row * cols + col;
+          const x = (col - (cols - 1) / 2) * TILE;
+          const y = (row - (rows - 1) / 2) * TILE;
+          const shore = (fbm((x / span) * 3.4, (y / span) * 3.4, seed + 43, 3) - 0.5) * wobbleAmp;
+          const s = (x * sx + y * sy + shore - start) / (end - start);
+          if (s <= 0) continue;
+          const f = smooth(clamp(s, 0, 1));
+          heights[i] += (-14 - heights[i]) * f;
+          if (f > 0.55) { water[i] = 1; levels[i] = 0; }
+        }
+      }
+    }
+
+    // --- 6) 城址平台 --------------------------------------------------------------
+    const ci = Math.floor(rows / 2) * cols + Math.floor(cols / 2);
+    let padFloor = heights[ci];
+    for (let i = 0; i < heights.length; i++) {
+      if (!water[i]) continue;
+      const col = i % cols, row = (i - col) / cols;
+      const x = (col - (cols - 1) / 2) * TILE;
+      const y = (row - (rows - 1) / 2) * TILE;
+      if (Math.hypot(x, y) <= blendR && levels[i] + 4 > padFloor) padFloor = levels[i] + 4;
+    }
+    const padH = padFloor;
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const i = row * cols + col;
+        if (water[i]) continue;   // 河道不参与抬升，城只能建在岸上
+        const x = (col - (cols - 1) / 2) * TILE;
+        const y = (row - (rows - 1) / 2) * TILE;
+        const d = Math.hypot(x, y);
+        if (d > blendR) continue;
+        const f = d <= padR ? 1 : 1 - smooth((d - padR) / (blendR - padR));
+        heights[i] += (padH - heights[i]) * f;
+      }
+    }
+
+    // 兜底：万一座城中心落在水里（显式 offset 没配对），只填中心一格
+    if (water[ci]) { water[ci] = 0; levels[ci] = 0; heights[ci] = padH; }
+
+    // --- 7) 收尾：钳制 + 水域统计 -------------------------------------------------
+    let maxZ = -Infinity, minZ = Infinity, waterTiles = 0, levelSum = 0;
+    for (let i = 0; i < heights.length; i++) {
+      heights[i] = Math.round(clamp(heights[i], -2048, 4096) * 4) / 4;
+      // 城址平台或岸坡可能把地面抬到水面之上，那种格子不算水域
+      if (water[i] && heights[i] >= levels[i]) water[i] = 0;
+      if (water[i]) { waterTiles++; levelSum += levels[i]; }
+      if (heights[i] > maxZ) maxZ = heights[i];
+      if (heights[i] < minZ) minZ = heights[i];
+    }
+    const meanWaterLevel = waterTiles ? levelSum / waterTiles : waterLevel;
+    if (!hasWater) for (let i = 0; i < water.length; i++) { water[i] = 0; levels[i] = 0; }
+
+    // --- 8) 标记 ------------------------------------------------------------------
+    const markers = [{ kind: 'city', name: city.name, x: 0, y: 0 }];
+    for (const e of city.entries || []) {
+      const b = { N: 0, E: 90, S: 180, W: 270 }[e] ?? 0;
+      const [dx, dy] = dirOf(b);
+      markers.push({ kind: 'entry', name: e, x: dx * half * 0.94, y: dy * half * 0.94 });
+    }
+    for (const hill of hills) {
+      const [dx, dy] = dirOf(hill.bearing);
+      markers.push({ kind: 'hill', name: hill.name, x: dx * half * 0.34, y: dy * half * 0.34 });
+    }
+
+    return {
+      city: city.id, cols, rows, span, mpu, relief, exaggeration: exag,
+      waterLevel: meanWaterLevel, depth, heights, water, levels, waterTiles, maxZ, minZ, markers,
+      hasWater, legend: { seeds: seed },
+    };
+  }
+
+  /** 降采样成 wc3_import_heightmap 的 heights 参数（行 0 = 南侧）。 */
+  function heightmapGrid(t, maxSide) {
+    const stride = Math.max(1, Math.ceil((t.cols - 1) / ((maxSide || 33) - 1)));
+    const out = [];
+    for (let row = 0; row < t.rows; row += stride) {
+      const line = [];
+      for (let col = 0; col < t.cols; col += stride) line.push(t.heights[row * t.cols + col]);
+      out.push(line);
+    }
+    return { stride, heights: out };
+  }
+
+  return { buildTerrain, heightmapGrid, TILE };
+})();
+// ===================== TERRAIN-CORE-END =====================
+
+(() => {
+  const DATA = JSON.parse(document.getElementById('city-data').textContent);
+  const byId = new Map(DATA.map((c) => [c.id, c]));
+  const $ = (id) => document.getElementById(id);
+  const cityInput = $('city'), sizeSel = $('size'), exagIn = $('exag'), seedIn = $('seedoff');
+  const canvas = $('map'), ctx = canvas.getContext('2d');
+  let current = null;
+
+  for (const c of DATA) {
+    const opt = document.createElement('option');
+    opt.value = c.id;
+    opt.label = `${c.name} · ${c.modern}`;
+    $('citylist').appendChild(opt);
+  }
+  cityInput.value = 'changsha';
+  $('exagv').textContent = exagIn.value + '×';
+
+  const PALETTE = {
+    mountain: [120, 124, 110], river: [98, 128, 92], plain: [140, 138, 100], coastal: [120, 138, 98],
+  };
+  const BEACH = [186, 172, 128];
+
+  function lookup(raw) {
+    const q = String(raw || '').trim().toLowerCase();
+    if (!q) return null;
+    return byId.get(q) || DATA.find((c) => c.name === raw.trim() || c.modern.includes(raw.trim())) || null;
+  }
+
+  function render() {
+    const city = lookup(cityInput.value);
+    $('err').textContent = '';
+    if (!city) {
+      $('err').textContent = `找不到城市「${cityInput.value}」，可用 id 见输入框下拉列表。`;
+      return;
+    }
+    const opts = { size: Number(sizeSel.value), exaggeration: Number(exagIn.value), seedOffset: Number(seedIn.value) || 0 };
+    const t = TerrainCore.buildTerrain(city, opts);
+    current = t;
+    draw(t, city);
+    showMeta(city, t);
+  }
+
+  function draw(t, city) {
+    const N = t.cols;
+    const off = document.createElement('canvas');
+    off.width = N; off.height = N;
+    const octx = off.getContext('2d');
+    const img = octx.createImageData(N, N);
+    const base = PALETTE[city.archetype] || PALETTE.plain;
+    const k = 7; // 光照强度
+    // 目标 8~16 条等高线；高差不足 120 单位就不画
+    const relief = t.maxZ - t.minZ;
+    const rough = relief / 8;
+    const nice = [10, 20, 25, 50, 100, 200, 500];
+    const CONTOUR = relief < 120 ? 0 : (nice.find((v) => v >= rough) ?? 1000);
+    for (let row = 0; row < N; row++) {
+      for (let col = 0; col < N; col++) {
+        const i = row * N + col;
+        const py = N - 1 - row;   // row 0 = 南侧，画布顶部是北，所以要翻过来
+        const h = t.heights[i];
+        // 画布 y 向下，行 0 是南侧，所以这里直接按行画，视觉上南北正确
+        const hx = t.heights[row * N + Math.min(N - 1, col + 1)] - t.heights[row * N + Math.max(0, col - 1)];
+        const hy = t.heights[Math.min(N - 1, row + 1) * N + col] - t.heights[Math.max(0, row - 1) * N + col];
+        const shade = 1 + ((-hx - hy) / (2 * TerrainCore.TILE)) * k;
+        let r, g, b;
+        if (t.water[i]) {
+          const lvl = t.levels[i] || t.waterLevel;
+          const d = clamp((lvl - h) / Math.max(1, t.depth), 0, 1);
+          r = 62 - d * 26; g = 118 - d * 40; b = 168 - d * 30;
+        } else {
+          const nearWater =
+            (col > 0 && t.water[i - 1]) || (col < N - 1 && t.water[i + 1]) ||
+            (row > 0 && t.water[i - N]) || (row < N - 1 && t.water[i + N]);
+          const rel = clamp((h - t.minZ) / Math.max(1, t.maxZ - t.minZ), 0, 1);
+          if (nearWater) {
+            r = BEACH[0]; g = BEACH[1]; b = BEACH[2];
+          } else {
+            r = base[0] * (0.70 + rel * 0.55);
+            g = base[1] * (0.72 + rel * 0.42);
+            b = base[2] * (0.72 + rel * 0.34);
+          }
+        }
+        const s = clamp(shade, 0.55, 1.45);
+        // 等高线：高差小的时候没有意义，只在起伏明显的地图上画
+        if (!t.water[i] && CONTOUR > 0) {
+          const west = col > 0 ? t.heights[i - 1] : h;
+          const south = row > 0 ? t.heights[i - N] : h;
+          if (Math.floor(h / CONTOUR) !== Math.floor(west / CONTOUR) ||
+              Math.floor(h / CONTOUR) !== Math.floor(south / CONTOUR)) {
+            r *= 0.87; g *= 0.87; b *= 0.87;
+          }
+        }
+        const p = (py * N + col) * 4;
+        img.data[p] = clamp(r * s, 0, 255);
+        img.data[p + 1] = clamp(g * s, 0, 255);
+        img.data[p + 2] = clamp(b * s, 0, 255);
+        img.data[p + 3] = 255;
+      }
+    }
+    octx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
+    drawOverlay(t, city);
+  }
+
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+
+  function worldToPx(t, x, y) {
+    const sx = canvas.width / t.span;
+    return [canvas.width / 2 + x * sx, canvas.height / 2 - y * sx];
+  }
+
+  function drawOverlay(t, city) {
+    // 比例尺 + 指北
+    const km = city.radiusKm;
+    const pxPerUnit = canvas.width / t.span;
+    const barUnits = (2000 / t.mpu); // 2km
+    const barPx = barUnits * pxPerUnit;
+    const x0 = 16, y0 = canvas.height - 22;
+    ctx.fillStyle = 'rgba(0,0,0,.45)';
+    ctx.fillRect(x0 - 6, y0 - 16, barPx + 92, 30);
+    ctx.strokeStyle = '#dfe4ec'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + barPx, y0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0, y0 - 4); ctx.lineTo(x0, y0 + 4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0 + barPx, y0 - 4); ctx.lineTo(x0 + barPx, y0 + 4); ctx.stroke();
+    ctx.fillStyle = '#dfe4ec'; ctx.font = '12px sans-serif';
+    ctx.fillText('2 km', x0 + barPx + 8, y0 + 4);
+
+    // 北
+    const nx = canvas.width - 30, ny = 30;
+    ctx.beginPath(); ctx.moveTo(nx, ny - 14); ctx.lineTo(nx - 6, ny + 4); ctx.lineTo(nx + 6, ny + 4); ctx.closePath();
+    ctx.fillStyle = '#e0b060'; ctx.fill();
+    ctx.fillText('N', nx - 4, ny + 20);
+
+    for (const m of t.markers) {
+      const [px, py] = worldToPx(t, m.x, m.y);
+      if (m.kind === 'city') {
+        ctx.fillStyle = '#e0b060';
+        ctx.fillRect(px - 5, py - 5, 10, 10);
+        ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1.5;
+        ctx.strokeRect(px - 5, py - 5, 10, 10);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif';
+        ctx.fillText(city.name, px + 9, py + 4);
+      } else if (m.kind === 'entry') {
+        ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#9be28f'; ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = '11px sans-serif';
+        ctx.fillText(m.name, px + 7, py + 4);
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = '11px sans-serif';
+        ctx.fillText('▲' + m.name, px + 6, py - 4);
+      }
+    }
+  }
+
+  function showMeta(city, t) {
+    const rows = [
+      ['名称', `${city.name} <span class="tag ${city.archetype}">${city.archetype}</span>`],
+      ['今地', city.modern],
+      ['经纬度', `${city.lon.toFixed(2)}, ${city.lat.toFixed(2)}`],
+      ['类型', city.type === 'pass' ? '关隘' : '城池'],
+      ['取景', `±${city.radiusKm} km`],
+    ];
+    $('meta').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+
+    const stats = [
+      ['格数', `${t.cols}×${t.rows}`],
+      ['1 格', `${Math.round(t.mpu * TerrainCore.TILE)} m`],
+      ['1 单位', `${t.mpu.toFixed(2)} m`],
+      ['高差', `${Math.round(t.maxZ - t.minZ)} 单位`],
+      ['最高点 Z', Math.round(t.maxZ)],
+      ['水面 Z', Math.round(t.waterLevel)],
+      ['水域格', `${t.waterTiles}（${((t.waterTiles / (t.cols * t.rows)) * 100).toFixed(1)}%）`],
+      ['seed', t.legend.seeds],
+    ];
+    $('stats').innerHTML = stats.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+    $('scalenote').textContent = `垂直夸张 ${t.exaggeration}×；真实高差 ${city.reliefM} m。`;
+
+    const g = TerrainCore.heightmapGrid(t, 33);
+    const text = JSON.stringify(g.heights);
+    $('json').textContent = text.length > 900 ? text.slice(0, 900) + ` …（共 ${g.heights.length}×${g.heights[0].length}）` : text;
+    $('json').dataset.full = text;
+    $('json').dataset.stride = g.stride;
+
+    $('legend').innerHTML = [
+      ['#e0b060', '城址'], ['#9be28f', '出入口'], ['#3f7fb8', '水域'], ['#c9c9c9', '山体标注'],
+    ].map(([c, label]) => `<span><i style="background:${c}"></i>${label}</span>`).join('');
+  }
+
+  let timer = null;
+  cityInput.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(render, 220);
+  });
+  sizeSel.addEventListener('change', render);
+  exagIn.addEventListener('input', () => { $('exagv').textContent = exagIn.value + '×'; });
+  exagIn.addEventListener('change', render);
+  seedIn.addEventListener('change', render);
+  $('render').addEventListener('click', render);
+  $('copy').addEventListener('click', async () => {
+    const full = $('json').dataset.full;
+    if (!full) return;
+    try {
+      await navigator.clipboard.writeText(full);
+      $('err').textContent = '已复制高度网格到剪贴板。';
+    } catch {
+      $('err').textContent = '剪贴板不可用，请手动选中上面的文本。';
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

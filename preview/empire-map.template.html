@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三国全图</title>
+<style>
+  :root {
+    --bg: #14161a; --panel: #1d2027; --line: #2e333d; --text: #dfe4ec;
+    --dim: #8d97a8; --accent: #e0b060;
+    --wei: #4a6fa5; --shu: #6f9e5a; --wu: #b5603a; --other: #7b7b86;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  header { padding: 14px 18px 10px; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0 0 10px; font-size: 16px; font-weight: 600; }
+  h1 small { color: var(--dim); font-weight: 400; margin-left: 8px; font-size: 12px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+  .field { display: flex; align-items: center; gap: 6px; }
+  .field > span { color: var(--dim); font-size: 12px; }
+  label.chk { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--dim); cursor: pointer; }
+  input[type="checkbox"] { accent-color: var(--accent); cursor: pointer; }
+  input[type="text"], select {
+    background: #0f1114; border: 1px solid var(--line); color: var(--text);
+    border-radius: 4px; padding: 6px 9px; font: inherit;
+  }
+  input[type="text"] { width: 150px; }
+  button {
+    background: #0f1114; border: 1px solid var(--line); color: var(--text);
+    border-radius: 4px; padding: 6px 10px; font: inherit; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 16px; padding: 16px 18px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .canvas-wrap {
+    position: relative; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 6px; padding: 8px;
+  }
+  canvas { width: 100%; height: auto; display: block; border-radius: 3px; cursor: crosshair; }
+  aside { display: flex; flex-direction: column; gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
+  .card h2 { margin: 0 0 9px; font-size: 11px; letter-spacing: .1em; color: var(--dim); font-weight: 600; }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
+  dt { color: var(--dim); }
+  dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; }
+  .swatches span { display: flex; align-items: center; gap: 5px; color: var(--dim); }
+  .swatches i { width: 10px; height: 10px; border-radius: 2px; }
+  ul.neighbors { margin: 0; padding: 0; list-style: none; font-size: 13px; }
+  ul.neighbors li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; border-bottom: 1px solid #262b33; }
+  ul.neighbors li:last-child { border-bottom: 0; }
+  ul.neighbors b { font-weight: 500; }
+  ul.neighbors em { font-style: normal; color: var(--dim); font-size: 11px; }
+  .hint { color: var(--dim); font-size: 11px; margin-top: 8px; line-height: 1.5; }
+  .pick { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>三国全图 <small>州界 · 山河 · 城池 · 行军通路（约 219 年格局）</small></h1>
+  <div class="controls">
+    <label class="field"><span>定位</span>
+      <input id="find" type="text" list="clist" placeholder="城名或 id" autocomplete="off">
+      <datalist id="clist"></datalist>
+    </label>
+    <label class="chk"><input type="checkbox" id="t-links" checked>通路</label>
+    <label class="chk"><input type="checkbox" id="t-rivers" checked>水系</label>
+    <label class="chk"><input type="checkbox" id="t-ranges" checked>山脉</label>
+    <label class="chk"><input type="checkbox" id="t-names" checked>城名</label>
+    <label class="chk"><input type="checkbox" id="t-passes" checked>关隘</label>
+    <label class="field"><span>势力</span>
+      <select id="f-faction">
+        <option value="">全部</option>
+        <option value="wei">魏</option>
+        <option value="shu">蜀</option>
+        <option value="wu">吴</option>
+      </select>
+    </label>
+    <button id="reset">重置</button>
+  </div>
+</header>
+
+<main>
+  <div class="canvas-wrap">
+    <canvas id="map" width="1320" height="1000"></canvas>
+  </div>
+  <aside>
+    <div class="card">
+      <h2>势力</h2>
+      <div class="swatches" id="legend"></div>
+      <dl id="counts" style="margin-top:10px"></dl>
+    </div>
+    <div class="card">
+      <h2>选中城池</h2>
+      <dl id="detail"><dt>提示</dt><dd class="pick">点击地图上的城池</dd></dl>
+    </div>
+    <div class="card">
+      <h2>相邻通路</h2>
+      <ul class="neighbors" id="neighbors"><li><em>未选中</em></li></ul>
+      <div class="hint" id="legend2"></div>
+    </div>
+  </aside>
+</main>
+
+<script id="empire-data" type="application/json">__EMPIRE__</script>
+<script id="city-data" type="application/json">__CITIES__</script>
+<script>
+(() => {
+  const EMPIRE = JSON.parse(document.getElementById('empire-data').textContent);
+  const CITIES = JSON.parse(document.getElementById('city-data').textContent);
+  const byId = new Map(CITIES.map((c) => [c.id, c]));
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('map'), ctx = canvas.getContext('2d');
+
+  const P = EMPIRE._projection;
+  const COS = Math.cos(P.latRef * Math.PI / 180);
+  const PAD = 34;
+  const spanX = (P.lonRange[1] - P.lonRange[0]) * COS;
+  const spanY = P.latRange[1] - P.latRange[0];
+  const SCALE = Math.min((canvas.width - PAD * 2) / spanX, (canvas.height - PAD * 2) / spanY);
+  const OX = (canvas.width - spanX * SCALE) / 2;
+  const OY = (canvas.height - spanY * SCALE) / 2;
+
+  /** 经纬度 -> 画布像素（等距圆柱，按中纬度压缩经度）。 */
+  function proj(lon, lat) {
+    return [
+      OX + (lon - P.lonRange[0]) * COS * SCALE,
+      OY + (P.latRange[1] - lat) * SCALE,
+    ];
+  }
+
+  const adj = new Map();
+  for (const l of EMPIRE.links) {
+    if (!adj.has(l.a)) adj.set(l.a, []);
+    if (!adj.has(l.b)) adj.set(l.b, []);
+    adj.get(l.a).push({ to: l.b, kind: l.kind, note: l.note });
+    adj.get(l.b).push({ to: l.a, kind: l.kind, note: l.note });
+  }
+
+  const LINK_STYLE = {
+    road: { color: '#6a7382', dash: [], label: '陆路' },
+    river: { color: '#4b7fa8', dash: [], label: '水路' },
+    mountain: { color: '#8a7a5e', dash: [5, 4], label: '山道' },
+    contested: { color: '#b5603a', dash: [2, 3], label: '争夺线' },
+  };
+
+  let selected = null;
+  const state = { links: true, rivers: true, ranges: true, names: true, passes: true, faction: '' };
+
+  const visible = (c) =>
+    (state.passes || c.type !== 'pass') && (!state.faction || c.faction === state.faction);
+
+  function draw() {
+    ctx.fillStyle = '#10131a';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // 海岸线：先铺一层海色，再描线
+    ctx.strokeStyle = '#2d4a5c';
+    ctx.lineWidth = 1.6;
+    for (const seg of EMPIRE.coast) {
+      ctx.beginPath();
+      seg.points.forEach(([lon, lat], i) => {
+        const [x, y] = proj(lon, lat);
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    if (state.ranges) {
+      for (const r of EMPIRE.ranges) {
+        ctx.strokeStyle = `rgba(150,136,106,${0.22 + r.height * 0.1})`;
+        ctx.lineWidth = 2 + r.height * 2.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        r.points.forEach(([lon, lat], i) => {
+          const [x, y] = proj(lon, lat);
+          i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        });
+        ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
+      ctx.fillStyle = 'rgba(214,201,170,.5)';
+      ctx.font = '11px sans-serif';
+      for (const r of EMPIRE.ranges) {
+        const mid = r.points[Math.floor(r.points.length / 2)];
+        const [x, y] = proj(mid[0], mid[1]);
+        ctx.fillText(r.name, x + 6, y - 6);
+      }
+    }
+
+    if (state.rivers) {
+      for (const lake of EMPIRE.lakes) {
+        ctx.fillStyle = 'rgba(62,110,150,.55)';
+        ctx.beginPath();
+        lake.points.forEach(([lon, lat], i) => {
+          const [x, y] = proj(lon, lat);
+          i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        });
+        ctx.closePath();
+        ctx.fill();
+      }
+      for (const r of EMPIRE.rivers) {
+        ctx.strokeStyle = '#3f74a0';
+        ctx.lineWidth = r.width * 1.15;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        r.points.forEach(([lon, lat], i) => {
+          const [x, y] = proj(lon, lat);
+          i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        });
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(126,178,214,.72)';
+      ctx.font = '11px sans-serif';
+      for (const r of EMPIRE.rivers) {
+        const mid = r.points[Math.floor(r.points.length * 0.42)];
+        const [x, y] = proj(mid[0], mid[1]);
+        ctx.fillText(r.name, x + 5, y + 12);
+      }
+    }
+
+    if (state.links) {
+      for (const l of EMPIRE.links) {
+        const A = byId.get(l.a), B = byId.get(l.b);
+        if (!A || !B || !visible(A) || !visible(B)) continue;
+        const st = LINK_STYLE[l.kind] || LINK_STYLE.road;
+        const hot = selected && (l.a === selected || l.b === selected);
+        ctx.save();
+        ctx.setLineDash(st.dash);
+        ctx.strokeStyle = st.color;
+        ctx.globalAlpha = hot ? 1 : 0.5;
+        ctx.lineWidth = hot ? 2.6 : 1.3;
+        const [ax, ay] = proj(A.lon, A.lat);
+        const [bx, by] = proj(B.lon, B.lat);
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    for (const c of CITIES) {
+      if (!visible(c)) continue;
+      const [x, y] = proj(c.lon, c.lat);
+      const fill = getComputedStyle(document.body).getPropertyValue(`--${c.faction}`).trim() || '#999';
+      const isSel = selected === c.id;
+      const isPass = c.type === 'pass';
+      ctx.beginPath();
+      if (isPass) {
+        const s = isSel ? 6 : 4.4;
+        ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y);
+        ctx.closePath();
+      } else {
+        ctx.arc(x, y, isSel ? 7 : 5, 0, Math.PI * 2);
+      }
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.lineWidth = isSel ? 2.4 : 1.2;
+      ctx.strokeStyle = isSel ? '#ffffff' : 'rgba(0,0,0,.65)';
+      ctx.stroke();
+
+      if (state.names) {
+        ctx.font = isSel ? 'bold 13px sans-serif' : '12px sans-serif';
+        ctx.fillStyle = isSel ? '#ffffff' : 'rgba(223,228,236,.9)';
+        ctx.strokeStyle = 'rgba(16,19,26,.85)';
+        ctx.lineWidth = 3;
+        ctx.strokeText(c.name, x + 8, y + 4);
+        ctx.fillText(c.name, x + 8, y + 4);
+      }
+    }
+
+    // 比例尺：等距圆柱在 latRef 上横纵同尺度，1 度 ≈ 111 km
+    const km500 = (500 / 111) * SCALE;
+    const bx = PAD, by = canvas.height - PAD;
+    ctx.strokeStyle = '#dfe4ec'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + km500, by); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx, by - 5); ctx.lineTo(bx, by + 5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx + km500, by - 5); ctx.lineTo(bx + km500, by + 5); ctx.stroke();
+    ctx.fillStyle = '#dfe4ec'; ctx.font = '12px sans-serif';
+    ctx.fillText('500 km', bx + km500 + 8, by + 4);
+
+    ctx.beginPath();
+    const nx = canvas.width - PAD, ny = PAD + 6;
+    ctx.moveTo(nx, ny - 14); ctx.lineTo(nx - 6, ny + 4); ctx.lineTo(nx + 6, ny + 4); ctx.closePath();
+    ctx.fillStyle = '#e0b060'; ctx.fill();
+    ctx.fillText('N', nx - 4, ny + 20);
+  }
+
+  function pick(evt) {
+    const rect = canvas.getBoundingClientRect();
+    const sx = canvas.width / rect.width, sy = canvas.height / rect.height;
+    const mx = (evt.clientX - rect.left) * sx, my = (evt.clientY - rect.top) * sy;
+    let best = null, bestD = 18 * 18;
+    for (const c of CITIES) {
+      if (!visible(c)) continue;
+      const [x, y] = proj(c.lon, c.lat);
+      const d = (x - mx) ** 2 + (y - my) ** 2;
+      if (d < bestD) { bestD = d; best = c.id; }
+    }
+    if (best) select(best);
+  }
+
+  function select(id) {
+    selected = id;
+    const c = byId.get(id);
+    const prov = EMPIRE.provinces.find((p) => p.seat === id);
+    const rows = [
+      ['城名', c.name],
+      ['今地', c.modern],
+      ['势力', EMPIRE.factions[c.faction].name],
+      ['类型', c.type === 'pass' ? '关隘' : '城池'],
+      ['地形', { mountain: '山地', river: '江河', plain: '平原', coastal: '沿海' }[c.archetype]],
+      ['高差', `${c.reliefM} m`],
+    ];
+    if (prov) rows.push(['州治', `${prov.name}（${prov.desc}）`]);
+    $('detail').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+
+    const ns = (adj.get(id) || []).slice().sort((a, b) => a.kind.localeCompare(b.kind));
+    $('neighbors').innerHTML = ns.length
+      ? ns.map((n) => {
+          const t = byId.get(n.to);
+          const st = LINK_STYLE[n.kind] || LINK_STYLE.road;
+          return `<li><b style="color:${getComputedStyle(document.body).getPropertyValue('--' + t.faction).trim()}">${t.name}</b>` +
+                 `<em>${st.label}${n.note ? ' · ' + n.note : ''}</em></li>`;
+        }).join('')
+      : '<li><em>无通路</em></li>';
+    draw();
+  }
+
+  // 初始化 UI
+  for (const c of CITIES) {
+    const o = document.createElement('option');
+    o.value = c.id; o.label = `${c.name} · ${c.modern}`;
+    $('clist').appendChild(o);
+  }
+  $('legend').innerHTML = Object.entries(EMPIRE.factions).filter(([k]) => k !== 'other')
+    .map(([k, f]) => `<span><i style="background:var(--${k})"></i>${f.name}（${f.ruler}）</span>`).join('');
+  const cnt = {};
+  for (const c of CITIES) cnt[c.faction] = (cnt[c.faction] || 0) + 1;
+  $('counts').innerHTML = Object.entries(EMPIRE.factions).filter(([k]) => cnt[k])
+    .map(([k, f]) => `<dt>${f.name}</dt><dd>${cnt[k]} 城</dd>`).join('') +
+    `<dt>通路</dt><dd>${EMPIRE.links.length} 条</dd>`;
+  $('legend2').innerHTML = Object.values(LINK_STYLE).map((s) =>
+    `<span style="color:${s.color}">━</span> ${s.label}`).join('　');
+
+  canvas.addEventListener('click', pick);
+  $('find').addEventListener('input', (e) => {
+    const q = e.target.value.trim();
+    const c = byId.get(q.toLowerCase()) || CITIES.find((x) => x.name === q);
+    if (c) select(c.id);
+  });
+  for (const [key, el] of [['links', 't-links'], ['rivers', 't-rivers'], ['ranges', 't-ranges'], ['names', 't-names'], ['passes', 't-passes']]) {
+    $(el).addEventListener('change', (e) => { state[key] = e.target.checked; draw(); });
+  }
+  $('f-faction').addEventListener('change', (e) => { state.faction = e.target.value; draw(); });
+  $('reset').addEventListener('click', () => {
+    selected = null;
+    state.faction = ''; $('f-faction').value = '';
+    $('find').value = '';
+    for (const id of ['t-links', 't-rivers', 't-ranges', 't-names', 't-passes']) $(id).checked = true;
+    Object.assign(state, { links: true, rivers: true, ranges: true, names: true, passes: true });
+    $('detail').innerHTML = '<dt>提示</dt><dd class="pick">点击地图上的城池</dd>';
+    $('neighbors').innerHTML = '<li><em>未选中</em></li>';
+    draw();
+  });
+
+  draw();
+})();
+</script>
+</body>
+</html>

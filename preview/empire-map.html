@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三国全图</title>
+<style>
+  :root {
+    --bg: #14161a; --panel: #1d2027; --line: #2e333d; --text: #dfe4ec;
+    --dim: #8d97a8; --accent: #e0b060;
+    --wei: #4a6fa5; --shu: #6f9e5a; --wu: #b5603a; --other: #7b7b86;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  header { padding: 14px 18px 10px; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0 0 10px; font-size: 16px; font-weight: 600; }
+  h1 small { color: var(--dim); font-weight: 400; margin-left: 8px; font-size: 12px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+  .field { display: flex; align-items: center; gap: 6px; }
+  .field > span { color: var(--dim); font-size: 12px; }
+  label.chk { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--dim); cursor: pointer; }
+  input[type="checkbox"] { accent-color: var(--accent); cursor: pointer; }
+  input[type="text"], select {
+    background: #0f1114; border: 1px solid var(--line); color: var(--text);
+    border-radius: 4px; padding: 6px 9px; font: inherit;
+  }
+  input[type="text"] { width: 150px; }
+  button {
+    background: #0f1114; border: 1px solid var(--line); color: var(--text);
+    border-radius: 4px; padding: 6px 10px; font: inherit; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 16px; padding: 16px 18px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .canvas-wrap {
+    position: relative; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 6px; padding: 8px;
+  }
+  canvas { width: 100%; height: auto; display: block; border-radius: 3px; cursor: crosshair; }
+  aside { display: flex; flex-direction: column; gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
+  .card h2 { margin: 0 0 9px; font-size: 11px; letter-spacing: .1em; color: var(--dim); font-weight: 600; }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
+  dt { color: var(--dim); }
+  dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; }
+  .swatches span { display: flex; align-items: center; gap: 5px; color: var(--dim); }
+  .swatches i { width: 10px; height: 10px; border-radius: 2px; }
+  ul.neighbors { margin: 0; padding: 0; list-style: none; font-size: 13px; }
+  ul.neighbors li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; border-bottom: 1px solid #262b33; }
+  ul.neighbors li:last-child { border-bottom: 0; }
+  ul.neighbors b { font-weight: 500; }
+  ul.neighbors em { font-style: normal; color: var(--dim); font-size: 11px; }
+  .hint { color: var(--dim); font-size: 11px; margin-top: 8px; line-height: 1.5; }
+  .pick { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>三国全图 <small>州界 · 山河 · 城池 · 行军通路（约 219 年格局）</small></h1>
+  <div class="controls">
+    <label class="field"><span>定位</span>
+      <input id="find" type="text" list="clist" placeholder="城名或 id" autocomplete="off">
+      <datalist id="clist"></datalist>
+    </label>
+    <label class="chk"><input type="checkbox" id="t-links" checked>通路</label>
+    <label class="chk"><input type="checkbox" id="t-rivers" checked>水系</label>
+    <label class="chk"><input type="checkbox" id="t-ranges" checked>山脉</label>
+    <label class="chk"><input type="checkbox" id="t-names" checked>城名</label>
+    <label class="chk"><input type="checkbox" id="t-passes" checked>关隘</label>
+    <label class="field"><span>势力</span>
+      <select id="f-faction">
+        <option value="">全部</option>
+        <option value="wei">魏</option>
+        <option value="shu">蜀</option>
+        <option value="wu">吴</option>
+      </select>
+    </label>
+    <button id="reset">重置</button>
+  </div>
+</header>
+
+<main>
+  <div class="canvas-wrap">
+    <canvas id="map" width="1320" height="1000"></canvas>
+  </div>
+  <aside>
+    <div class="card">
+      <h2>势力</h2>
+      <div class="swatches" id="legend"></div>
+      <dl id="counts" style="margin-top:10px"></dl>
+    </div>
+    <div class="card">
+      <h2>选中城池</h2>
+      <dl id="detail"><dt>提示</dt><dd class="pick">点击地图上的城池</dd></dl>
+    </div>
+    <div class="card">
+      <h2>相邻通路</h2>
+      <ul class="neighbors" id="neighbors"><li><em>未选中</em></li></ul>
+      <div class="hint" id="legend2"></div>
+    </div>
+  </aside>
+</main>
+
+<script id="empire-data" type="application/json">{"_projection":{"type":"equirectangular","lonRange":[99.5,125.5],"latRange":[19.5,42.5],"latRef":33.5,"note":"x = (lon - lonMin) * cos(latRef); y = lat - latMin。渲染时再统一缩放，保证中纬度横纵比接近真实。"},"factions":{"wei":{"name":"魏","ruler":"曹操","color":"#4a6fa5","capital":"xuchang"},"shu":{"name":"蜀","ruler":"刘备","color":"#6f9e5a","capital":"chengdu"},"wu":{"name":"吴","ruler":"孙权","color":"#b5603a","capital":"jianye"},"other":{"name":"群雄","ruler":"割据","color":"#7b7b86","capital":null}},"provinces":[{"id":"sili","name":"司隶","seat":"luoyang","faction":"wei","desc":"河南西北、山西西南、陕西中部，京畿之地"},{"id":"yuzhou","name":"豫州","seat":"qiaoxian","faction":"wei","desc":"淮河以北伏牛山以东，河南东部与安徽北部"},{"id":"yanzhou","name":"兖州","seat":"chenliu","faction":"wei","desc":"山东西南与河南东部"},{"id":"xuzhou","name":"徐州","seat":"pengcheng","faction":"wei","desc":"江苏长江以北与山东南部"},{"id":"qingzhou","name":"青州","seat":"beihai","faction":"wei","desc":"山东北部，临淄为旧治"},{"id":"jizhou","name":"冀州","seat":"ye","faction":"wei","desc":"河北中南部，最富饶之州"},{"id":"youzhou","name":"幽州","seat":"ji","faction":"wei","desc":"河北北部、辽宁大部至朝鲜西北"},{"id":"bingzhou","name":"并州","seat":"jinyang","faction":"wei","desc":"山西大部与陕西北部"},{"id":"liangzhou","name":"凉州","seat":"wuwei","faction":"wei","desc":"甘肃宁夏，与羌氐相邻"},{"id":"yongzhou","name":"雍州","seat":"changan","faction":"wei","desc":"关中与陇右，长安为重镇"},{"id":"jingzhou","name":"荆州","seat":"xiangyang","faction":"wei","desc":"北荆归魏，南荆归吴，襄阳为前线重镇"},{"id":"yangzhou","name":"扬州","seat":"jianye","faction":"wu","desc":"江淮分治：寿春合肥属魏，江南属吴"},{"id":"yizhou","name":"益州","seat":"chengdu","faction":"shu","desc":"四川云南大部与陕南，蜀汉唯一之州"},{"id":"jiaozhou","name":"交州","seat":"nanhai","faction":"wu","desc":"两广与越南北部"}],"coast":[{"name":"渤海辽东","points":[[122.1,40],[121.2,39.2],[119.6,39.2],[118.5,39.1],[117.7,38.9],[117.6,38.2],[118,37.8],[118.9,37.3],[119.3,37.1]]},{"name":"山东半岛","points":[[119.3,37.1],[120.5,37.5],[121.6,37.4],[122.5,37.4],[122.6,36.9],[121.5,36.6],[120.3,36],[119.5,35.4],[119.2,34.8]]},{"name":"江苏古岸线","points":[[119.2,34.8],[119.4,34.2],[119.8,33.6],[120.1,33.1],[120.3,32.6],[120.4,32.3],[120.1,32]]},{"name":"长江口至浙闽","points":[[120.1,32],[120.9,31.6],[121.4,30.9],[121.5,30.2],[121.2,29.6],[121.6,28.9],[120.9,28],[120.2,27.3],[119.5,26.3],[118.6,25.2],[117.5,24.4]]},{"name":"岭南岸线","points":[[117.5,24.4],[116.6,23.5],[115.4,22.8],[114.2,22.5],[113.5,22.2],[112.5,21.8],[111,21.5],[110,21.2],[109.1,21.4],[108.5,21.6],[107.3,20.9],[106.6,20.3]]}],"rivers":[{"id":"huanghe","name":"黄河","note":"三国时走北道，自荥阳东北流经河北平原，由今天津一带入海","width":3,"points":[[103.6,36],[105.2,36.5],[106.7,37.6],[107.5,39.3],[109.5,40.3],[110.8,39.8],[110.6,38.3],[110.4,36.6],[110.3,35],[111.2,34.7],[112.5,34.8],[113.4,34.9],[114.3,35.3],[115,35.9],[115.6,36.6],[116.2,37.4],[116.8,38.3],[117.4,38.9]]},{"id":"changjiang","name":"长江","width":3,"points":[[104.1,29.6],[105.5,29.4],[106.6,29.6],[107.8,30.4],[108.8,30.8],[109.5,31],[110.4,30.7],[111.3,30.5],[112.2,30.3],[113.2,30.4],[114.3,30.6],[115.3,29.9],[116,29.7],[117,30.5],[117.8,30.9],[118.4,31.3],[118.8,32],[119.4,32.3],[120.1,32]]},{"id":"hanshui","name":"汉水","width":2,"points":[[106.7,33.1],[107.5,32.9],[108.6,32.7],[109.5,32.6],[110.3,32.5],[111.2,32.3],[112.1,32],[112.6,31.2],[113.4,30.8],[114.3,30.6]]},{"id":"huaihe","name":"淮河","width":2,"points":[[113.4,32.4],[114.3,32.4],[115.3,32.5],[116.3,32.6],[116.8,32.6],[117.6,32.8],[118.5,33],[119.3,33.3],[119.8,33.6]]},{"id":"weishui","name":"渭水","width":2,"points":[[104.9,34.8],[105.7,34.6],[106.6,34.4],[107.6,34.4],[108.5,34.3],[109.3,34.5],[110.2,34.6],[110.3,34.8]]},{"id":"xiangjiang","name":"湘江","width":2,"points":[[111.6,25.5],[112,26.4],[112.5,27.2],[112.9,28.2],[112.8,28.9],[112.5,29.4],[112.9,29.9],[113.2,30.4]]},{"id":"ganjiang","name":"赣江","width":2,"points":[[114.9,25.9],[115.2,26.9],[115.5,27.8],[115.9,28.7],[116.2,29.2],[116.1,29.6],[116,29.7]]},{"id":"sishui","name":"泗水","width":2,"points":[[117,35.6],[117.1,35],[117,34.5],[117.5,34.3],[118,34.1],[118.6,33.7],[119.3,33.3]]},{"id":"minjiang","name":"岷江","width":2,"points":[[103.6,31.8],[103.9,31],[104.1,30.4],[104,29.9],[104.1,29.6]]},{"id":"zhujiang","name":"珠江","width":2,"points":[[110.3,23.5],[111.3,23.4],[112.2,23.3],[113,23.2],[113.6,22.8]]},{"id":"liaohe","name":"辽水","width":2,"points":[[123.5,42.3],[122.8,41.6],[122.4,41],[122.2,40.4],[122.1,40]]},{"id":"fenshui","name":"汾水","width":1,"points":[[112.3,38.7],[112.5,37.9],[111.9,37],[111.2,36.1],[110.7,35.4],[110.4,35]]}],"lakes":[{"name":"洞庭湖","note":"三国时范围小于今日，约今洞庭西北部","points":[[112,29.1],[112.6,29],[113,29.3],[112.8,29.7],[112.3,29.8],[111.9,29.5]]},{"name":"彭蠡泽","note":"即鄱阳湖前身，当时主体在今湖之北","points":[[115.8,29.6],[116.4,29.5],[116.6,29.9],[116.3,30.2],[115.9,30]]},{"name":"太湖","points":[[119.9,30.9],[120.5,30.9],[120.6,31.4],[120.1,31.5],[119.8,31.2]]},{"name":"射阳湖","note":"古泻湖群，今已淤平","points":[[119.4,33.2],[119.8,33.1],[120,33.5],[119.6,33.6]]}],"ranges":[{"name":"太行山","height":3,"points":[[113.8,36.1],[113.6,37],[113.9,38],[114.3,39],[115,39.6]]},{"name":"秦岭","height":4,"points":[[105.3,33.9],[106.5,33.8],[107.6,33.9],[108.6,33.9],[109.6,33.8],[110.5,33.6],[111.3,33.6]]},{"name":"大巴山","height":3,"points":[[106,32.2],[107.2,32],[108.4,31.9],[109.6,31.8],[110.6,31.9]]},{"name":"伏牛山","height":2,"points":[[111.3,33.6],[112,33.5],[112.6,33.3],[113.2,33.2]]},{"name":"大别山","height":2,"points":[[114.3,31.4],[115.1,31.2],[115.9,31.1],[116.5,31.3]]},{"name":"南岭","height":2,"points":[[111.3,25],[112.2,25],[113.2,25.1],[114.2,25.2],[115,25.3]]},{"name":"祁连山","height":4,"points":[[100,38.4],[101.5,37.9],[102.8,37.3],[103.6,36.8]]},{"name":"阴山","height":3,"points":[[108.5,41.3],[110,41.2],[111.5,41],[112.8,40.8]]},{"name":"燕山","height":2,"points":[[115.6,40.5],[116.8,40.6],[118,40.5],[119.3,40.2]]},{"name":"吕梁山","height":3,"points":[[111,36.3],[111.3,37.2],[111.5,38.1],[111.7,38.9]]},{"name":"武陵山","height":3,"points":[[109.2,28.3],[109.8,29],[110.4,29.6],[110.9,30]]},{"name":"雪峰山","height":3,"points":[[110.2,26.5],[110.5,27.3],[110.8,28.1],[111.1,28.8]]},{"name":"武夷山","height":2,"points":[[116.4,25.8],[116.9,26.6],[117.4,27.4],[117.9,28.2]]},{"name":"崤山","height":2,"points":[[110.3,34.3],[110.9,34.4],[111.5,34.5]]},{"name":"陇山","height":3,"points":[[106.2,34.4],[106.3,35.2],[106.4,36]]}],"links":[{"a":"luoyang","b":"hulao","kind":"road","note":"洛阳东出第一关"},{"a":"hulao","b":"chenliu","kind":"road"},{"a":"luoyang","b":"tongguan","kind":"road","note":"洛阳西入关中"},{"a":"tongguan","b":"hongnong","kind":"road"},{"a":"hongnong","b":"changan","kind":"road"},{"a":"luoyang","b":"henei","kind":"road"},{"a":"luoyang","b":"wan","kind":"road","note":"南出伊阙趋南阳"},{"a":"henei","b":"ye","kind":"road"},{"a":"henei","b":"shangdang","kind":"mountain","note":"太行孔道"},{"a":"shangdang","b":"jinyang","kind":"mountain"},{"a":"jinyang","b":"dai","kind":"mountain"},{"a":"dai","b":"ji","kind":"mountain","note":"翻燕山入幽州"},{"a":"shangdang","b":"ye","kind":"mountain","note":"太行八陉之一"},{"a":"ye","b":"nanpi","kind":"road"},{"a":"ye","b":"puyang","kind":"river","note":"渡黄河"},{"a":"nanpi","b":"ji","kind":"road"},{"a":"nanpi","b":"pingyuan","kind":"road"},{"a":"ji","b":"beiping","kind":"road"},{"a":"beiping","b":"xiangping","kind":"road","note":"辽西走廊"},{"a":"pingyuan","b":"beihai","kind":"road"},{"a":"pingyuan","b":"puyang","kind":"river"},{"a":"beihai","b":"pengcheng","kind":"road"},{"a":"puyang","b":"chenliu","kind":"road"},{"a":"chenliu","b":"xuchang","kind":"road"},{"a":"chenliu","b":"qiaoxian","kind":"road"},{"a":"xuchang","b":"runan","kind":"road"},{"a":"xuchang","b":"wan","kind":"road"},{"a":"qiaoxian","b":"xiaopei","kind":"road"},{"a":"qiaoxian","b":"runan","kind":"road"},{"a":"xiaopei","b":"pengcheng","kind":"road"},{"a":"pengcheng","b":"xiapi","kind":"road"},{"a":"xiapi","b":"guangling","kind":"river","note":"沿泗水南下"},{"a":"runan","b":"shouchun","kind":"road"},{"a":"shouchun","b":"hefei","kind":"road","note":"魏吴反复争夺"},{"a":"shouchun","b":"guangling","kind":"river","note":"淮南水道"},{"a":"hefei","b":"lujiang","kind":"road"},{"a":"hefei","b":"jianye","kind":"contested","note":"吴北伐主路，逍遥津所在"},{"a":"guangling","b":"jianye","kind":"contested","note":"渡江口"},{"a":"lujiang","b":"chaisang","kind":"river"},{"a":"jianye","b":"wu","kind":"road"},{"a":"wu","b":"kuaiji","kind":"road"},{"a":"jianye","b":"chaisang","kind":"river","note":"长江干流"},{"a":"chaisang","b":"yuzhang","kind":"river"},{"a":"chaisang","b":"jiangxia","kind":"river","note":"赤壁一线"},{"a":"yuzhang","b":"changsha","kind":"road"},{"a":"jiangxia","b":"jiangling","kind":"river"},{"a":"jiangxia","b":"changsha","kind":"river"},{"a":"jiangling","b":"xiangyang","kind":"road","note":"荆州南北轴"},{"a":"jiangling","b":"wuling","kind":"river"},{"a":"jiangling","b":"yongan","kind":"river","note":"出入三峡，吴蜀分界"},{"a":"wuling","b":"changsha","kind":"road"},{"a":"changsha","b":"lingling","kind":"river"},{"a":"lingling","b":"guiyang","kind":"road"},{"a":"guiyang","b":"nanhai","kind":"mountain","note":"越南岭"},{"a":"nanhai","b":"jiaozhi","kind":"road"},{"a":"xiangyang","b":"wan","kind":"road","note":"北伐中原必经"},{"a":"xiangyang","b":"xinye","kind":"road"},{"a":"xinye","b":"wan","kind":"road"},{"a":"xiangyang","b":"shangyong","kind":"mountain"},{"a":"shangyong","b":"hanzhong","kind":"mountain"},{"a":"hanzhong","b":"yangguan","kind":"mountain","note":"汉中西门户"},{"a":"hanzhong","b":"wuguan","kind":"mountain","note":"武关道通南阳"},{"a":"wuguan","b":"changan","kind":"mountain"},{"a":"hanzhong","b":"changan","kind":"mountain","note":"翻越秦岭，子午谷所在"},{"a":"hanzhong","b":"jiange","kind":"mountain","note":"金牛道"},{"a":"jiange","b":"zitong","kind":"mountain"},{"a":"zitong","b":"chengdu","kind":"road"},{"a":"chengdu","b":"jiangzhou","kind":"river"},{"a":"jiangzhou","b":"yongan","kind":"river"},{"a":"chengdu","b":"jianning","kind":"mountain","note":"南中之路"},{"a":"jianning","b":"yunnan","kind":"mountain"},{"a":"changan","b":"anding","kind":"road"},{"a":"changan","b":"tianshui","kind":"road","note":"陇右大道"},{"a":"tianshui","b":"jieting","kind":"mountain","note":"街亭扼陇山之口"},{"a":"jieting","b":"anding","kind":"road"},{"a":"tianshui","b":"hanzhong","kind":"mountain","note":"祁山道"},{"a":"anding","b":"wuwei","kind":"road","note":"河西走廊入口"}]}</script>
+<script id="city-data" type="application/json">[{"id":"luoyang","name":"洛阳","modern":"河南洛阳","lon":112.45,"lat":34.62,"type":"city","archetype":"river","reliefM":150,"faction":"wei"},{"id":"changan","name":"长安","modern":"陕西西安","lon":108.94,"lat":34.34,"type":"city","archetype":"plain","reliefM":900,"faction":"wei"},{"id":"xuchang","name":"许昌","modern":"河南许昌","lon":113.85,"lat":34.04,"type":"city","archetype":"plain","reliefM":40,"faction":"wei"},{"id":"chenliu","name":"陈留","modern":"河南开封","lon":114.31,"lat":34.8,"type":"city","archetype":"plain","reliefM":20,"faction":"wei"},{"id":"puyang","name":"濮阳","modern":"河南濮阳","lon":115.03,"lat":35.76,"type":"city","archetype":"plain","reliefM":20,"faction":"wei"},{"id":"ye","name":"邺","modern":"河北临漳","lon":114.6,"lat":36.33,"type":"city","archetype":"river","reliefM":200,"faction":"wei"},{"id":"wan","name":"宛","modern":"河南南阳","lon":112.53,"lat":33,"type":"city","archetype":"plain","reliefM":250,"faction":"wei"},{"id":"runan","name":"汝南","modern":"河南汝南","lon":114.36,"lat":33,"type":"city","archetype":"plain","reliefM":40,"faction":"wei"},{"id":"xiaopei","name":"小沛","modern":"江苏沛县","lon":116.94,"lat":34.72,"type":"city","archetype":"plain","reliefM":30,"faction":"wei"},{"id":"xiapi","name":"下邳","modern":"江苏邳州","lon":117.96,"lat":34.31,"type":"city","archetype":"river","reliefM":40,"faction":"wei"},{"id":"pengcheng","name":"徐州","modern":"江苏徐州","lon":117.18,"lat":34.26,"type":"city","archetype":"plain","reliefM":150,"faction":"wei"},{"id":"beihai","name":"北海","modern":"山东潍坊","lon":119.16,"lat":36.71,"type":"city","archetype":"plain","reliefM":30,"faction":"wei"},{"id":"pingyuan","name":"平原","modern":"山东平原","lon":116.43,"lat":37.16,"type":"city","archetype":"river","reliefM":20,"faction":"wei"},{"id":"nanpi","name":"南皮","modern":"河北南皮","lon":116.7,"lat":38.04,"type":"city","archetype":"plain","reliefM":20,"faction":"wei"},{"id":"jinyang","name":"晋阳","modern":"山西太原","lon":112.55,"lat":37.87,"type":"city","archetype":"mountain","reliefM":500,"faction":"wei"},{"id":"shangdang","name":"上党","modern":"山西长治","lon":113.12,"lat":36.2,"type":"city","archetype":"mountain","reliefM":600,"faction":"wei"},{"id":"henei","name":"河内","modern":"河南沁阳","lon":112.95,"lat":35.09,"type":"city","archetype":"mountain","reliefM":300,"faction":"wei"},{"id":"hongnong","name":"弘农","modern":"河南灵宝","lon":110.89,"lat":34.52,"type":"city","archetype":"mountain","reliefM":500,"faction":"wei"},{"id":"tianshui","name":"天水","modern":"甘肃天水","lon":105.72,"lat":34.58,"type":"city","archetype":"mountain","reliefM":600,"faction":"wei"},{"id":"wuwei","name":"武威","modern":"甘肃武威","lon":102.64,"lat":37.93,"type":"city","archetype":"plain","reliefM":150,"faction":"wei"},{"id":"anding","name":"安定","modern":"甘肃镇原","lon":107.03,"lat":35.7,"type":"city","archetype":"mountain","reliefM":250,"faction":"wei"},{"id":"ji","name":"蓟","modern":"北京","lon":116.4,"lat":39.9,"type":"city","archetype":"plain","reliefM":200,"faction":"wei"},{"id":"beiping","name":"北平","modern":"河北丰润","lon":118.16,"lat":39.83,"type":"city","archetype":"plain","reliefM":200,"faction":"wei"},{"id":"xiangping","name":"襄平","modern":"辽宁辽阳","lon":123.17,"lat":41.27,"type":"city","archetype":"river","reliefM":250,"faction":"wei"},{"id":"dai","name":"代县","modern":"山西代县","lon":112.96,"lat":39.07,"type":"city","archetype":"mountain","reliefM":900,"faction":"wei"},{"id":"hanzhong","name":"汉中","modern":"陕西汉中","lon":107.02,"lat":33.07,"type":"city","archetype":"river","reliefM":700,"faction":"shu"},{"id":"shangyong","name":"上庸","modern":"湖北竹山","lon":110.23,"lat":32.23,"type":"city","archetype":"mountain","reliefM":800,"faction":"wei"},{"id":"chengdu","name":"成都","modern":"四川成都","lon":104.07,"lat":30.66,"type":"city","archetype":"plain","reliefM":100,"faction":"shu"},{"id":"zitong","name":"梓潼","modern":"四川梓潼","lon":105.16,"lat":31.64,"type":"city","archetype":"mountain","reliefM":400,"faction":"shu"},{"id":"jiangzhou","name":"江州","modern":"重庆","lon":106.55,"lat":29.56,"type":"city","archetype":"mountain","reliefM":400,"faction":"shu"},{"id":"yongan","name":"永安","modern":"重庆奉节","lon":109.46,"lat":31.02,"type":"city","archetype":"mountain","reliefM":1000,"faction":"shu"},{"id":"jianning","name":"建宁","modern":"云南曲靖","lon":103.8,"lat":25.49,"type":"city","archetype":"plain","reliefM":300,"faction":"shu"},{"id":"yunnan","name":"云南","modern":"云南祥云","lon":100.55,"lat":25.48,"type":"city","archetype":"plain","reliefM":400,"faction":"shu"},{"id":"jiaozhi","name":"交趾","modern":"越南河内","lon":105.85,"lat":21.03,"type":"city","archetype":"river","reliefM":30,"faction":"wu"},{"id":"xiangyang","name":"襄阳","modern":"湖北襄阳","lon":112.14,"lat":32.04,"type":"city","archetype":"river","reliefM":200,"faction":"wei"},{"id":"jiangling","name":"江陵","modern":"湖北荆州","lon":112.24,"lat":30.33,"type":"city","archetype":"river","reliefM":40,"faction":"wu"},{"id":"jiangxia","name":"江夏","modern":"湖北武汉","lon":114.3,"lat":30.59,"type":"city","archetype":"river","reliefM":150,"faction":"wu"},{"id":"chaisang","name":"柴桑","modern":"江西九江","lon":115.99,"lat":29.71,"type":"city","archetype":"river","reliefM":900,"faction":"wu"},{"id":"changsha","name":"长沙","modern":"湖南长沙","lon":112.94,"lat":28.23,"type":"city","archetype":"river","reliefM":300,"faction":"wu"},{"id":"wuling","name":"武陵","modern":"湖南常德","lon":111.7,"lat":29.03,"type":"city","archetype":"river","reliefM":80,"faction":"wu"},{"id":"lingling","name":"零陵","modern":"湖南永州","lon":111.61,"lat":26.42,"type":"city","archetype":"river","reliefM":300,"faction":"wu"},{"id":"guiyang","name":"桂阳","modern":"湖南郴州","lon":113.02,"lat":25.77,"type":"city","archetype":"mountain","reliefM":500,"faction":"wu"},{"id":"shouchun","name":"寿春","modern":"安徽寿县","lon":116.79,"lat":32.58,"type":"city","archetype":"river","reliefM":200,"faction":"wei"},{"id":"hefei","name":"合肥","modern":"安徽合肥","lon":117.28,"lat":31.86,"type":"city","archetype":"plain","reliefM":100,"faction":"wei"},{"id":"jianye","name":"建业","modern":"江苏南京","lon":118.78,"lat":32.04,"type":"city","archetype":"river","reliefM":400,"faction":"wu"},{"id":"wu","name":"吴","modern":"江苏苏州","lon":120.62,"lat":31.3,"type":"city","archetype":"river","reliefM":50,"faction":"wu"},{"id":"kuaiji","name":"会稽","modern":"浙江绍兴","lon":120.58,"lat":30,"type":"city","archetype":"river","reliefM":400,"faction":"wu"},{"id":"yuzhang","name":"豫章","modern":"江西南昌","lon":115.89,"lat":28.68,"type":"city","archetype":"river","reliefM":100,"faction":"wu"},{"id":"lujiang","name":"庐江","modern":"安徽庐江","lon":117.29,"lat":31.25,"type":"city","archetype":"plain","reliefM":100,"faction":"wei"},{"id":"qiaoxian","name":"谯县","modern":"安徽亳州","lon":115.78,"lat":33.87,"type":"city","archetype":"plain","reliefM":30,"faction":"wei"},{"id":"xinye","name":"新野","modern":"河南新野","lon":112.36,"lat":32.52,"type":"city","archetype":"plain","reliefM":30,"faction":"wei"},{"id":"guangling","name":"广陵","modern":"江苏扬州","lon":119.42,"lat":32.39,"type":"city","archetype":"coastal","reliefM":20,"faction":"wei"},{"id":"nanhai","name":"南海","modern":"广东广州","lon":113.26,"lat":23.13,"type":"city","archetype":"river","reliefM":300,"faction":"wu"},{"id":"hulao","name":"虎牢关","modern":"河南荥阳","lon":113.38,"lat":34.83,"type":"pass","archetype":"mountain","reliefM":300,"faction":"wei"},{"id":"tongguan","name":"潼关","modern":"陕西潼关","lon":110.24,"lat":34.55,"type":"pass","archetype":"mountain","reliefM":400,"faction":"wei"},{"id":"jiange","name":"剑阁","modern":"四川剑阁","lon":105.45,"lat":32.29,"type":"pass","archetype":"mountain","reliefM":600,"faction":"shu"},{"id":"wuguan","name":"武关","modern":"陕西丹凤","lon":110.34,"lat":33.71,"type":"pass","archetype":"mountain","reliefM":500,"faction":"wei"},{"id":"yangguan","name":"阳平关","modern":"陕西勉县","lon":106.66,"lat":33.15,"type":"pass","archetype":"mountain","reliefM":700,"faction":"shu"},{"id":"jieting","name":"街亭","modern":"甘肃秦安","lon":105.66,"lat":35.02,"type":"pass","archetype":"mountain","reliefM":400,"faction":"wei"}]</script>
+<script>
+(() => {
+  const EMPIRE = JSON.parse(document.getElementById('empire-data').textContent);
+  const CITIES = JSON.parse(document.getElementById('city-data').textContent);
+  const byId = new Map(CITIES.map((c) => [c.id, c]));
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('map'), ctx = canvas.getContext('2d');
+
+  const P = EMPIRE._projection;
+  const COS = Math.cos(P.latRef * Math.PI / 180);
+  const PAD = 34;
+  const spanX = (P.lonRange[1] - P.lonRange[0]) * COS;
+  const spanY = P.latRange[1] - P.latRange[0];
+  const SCALE = Math.min((canvas.width - PAD * 2) / spanX, (canvas.height - PAD * 2) / spanY);
+  const OX = (canvas.width - spanX * SCALE) / 2;
+  const OY = (canvas.height - spanY * SCALE) / 2;
+
+  /** 经纬度 -> 画布像素（等距圆柱，按中纬度压缩经度）。 */
+  function proj(lon, lat) {
+    return [
+      OX + (lon - P.lonRange[0]) * COS * SCALE,
+      OY + (P.latRange[1] - lat) * SCALE,
+    ];
+  }
+
+  const adj = new Map();
+  for (const l of EMPIRE.links) {
+    if (!adj.has(l.a)) adj.set(l.a, []);
+    if (!adj.has(l.b)) adj.set(l.b, []);
+    adj.get(l.a).push({ to: l.b, kind: l.kind, note: l.note });
+    adj.get(l.b).push({ to: l.a, kind: l.kind, note: l.note });
+  }
+
+  const LINK_STYLE = {
+    road: { color: '#6a7382', dash: [], label: '陆路' },
+    river: { color: '#4b7fa8', dash: [], label: '水路' },
+    mountain: { color: '#8a7a5e', dash: [5, 4], label: '山道' },
+    contested: { color: '#b5603a', dash: [2, 3], label: '争夺线' },
+  };
+
+  let selected = null;
+  const state = { links: true, rivers: true, ranges: true, names: true, passes: true, faction: '' };
+
+  const visible = (c) =>
+    (state.passes || c.type !== 'pass') && (!state.faction || c.faction === state.faction);
+
+  function draw() {
+    ctx.fillStyle = '#10131a';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // 海岸线：先铺一层海色，再描线
+    ctx.strokeStyle = '#2d4a5c';
+    ctx.lineWidth = 1.6;
+    for (const seg of EMPIRE.coast) {
+      ctx.beginPath();
+      seg.points.forEach(([lon, lat], i) => {
+        const [x, y] = proj(lon, lat);
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    if (state.ranges) {
+      for (const r of EMPIRE.ranges) {
+        ctx.strokeStyle = `rgba(150,136,106,${0.22 + r.height * 0.1})`;
+        ctx.lineWidth = 2 + r.height * 2.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        r.points.forEach(([lon, lat], i) => {
+          const [x, y] = proj(lon, lat);
+          i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        });
+        ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
+      ctx.fillStyle = 'rgba(214,201,170,.5)';
+      ctx.font = '11px sans-serif';
+      for (const r of EMPIRE.ranges) {
+        const mid = r.points[Math.floor(r.points.length / 2)];
+        const [x, y] = proj(mid[0], mid[1]);
+        ctx.fillText(r.name, x + 6, y - 6);
+      }
+    }
+
+    if (state.rivers) {
+      for (const lake of EMPIRE.lakes) {
+        ctx.fillStyle = 'rgba(62,110,150,.55)';
+        ctx.beginPath();
+        lake.points.forEach(([lon, lat], i) => {
+          const [x, y] = proj(lon, lat);
+          i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        });
+        ctx.closePath();
+        ctx.fill();
+      }
+      for (const r of EMPIRE.rivers) {
+        ctx.strokeStyle = '#3f74a0';
+        ctx.lineWidth = r.width * 1.15;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        r.points.forEach(([lon, lat], i) => {
+          const [x, y] = proj(lon, lat);
+          i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        });
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(126,178,214,.72)';
+      ctx.font = '11px sans-serif';
+      for (const r of EMPIRE.rivers) {
+        const mid = r.points[Math.floor(r.points.length * 0.42)];
+        const [x, y] = proj(mid[0], mid[1]);
+        ctx.fillText(r.name, x + 5, y + 12);
+      }
+    }
+
+    if (state.links) {
+      for (const l of EMPIRE.links) {
+        const A = byId.get(l.a), B = byId.get(l.b);
+        if (!A || !B || !visible(A) || !visible(B)) continue;
+        const st = LINK_STYLE[l.kind] || LINK_STYLE.road;
+        const hot = selected && (l.a === selected || l.b === selected);
+        ctx.save();
+        ctx.setLineDash(st.dash);
+        ctx.strokeStyle = st.color;
+        ctx.globalAlpha = hot ? 1 : 0.5;
+        ctx.lineWidth = hot ? 2.6 : 1.3;
+        const [ax, ay] = proj(A.lon, A.lat);
+        const [bx, by] = proj(B.lon, B.lat);
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    for (const c of CITIES) {
+      if (!visible(c)) continue;
+      const [x, y] = proj(c.lon, c.lat);
+      const fill = getComputedStyle(document.body).getPropertyValue(`--${c.faction}`).trim() || '#999';
+      const isSel = selected === c.id;
+      const isPass = c.type === 'pass';
+      ctx.beginPath();
+      if (isPass) {
+        const s = isSel ? 6 : 4.4;
+        ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y);
+        ctx.closePath();
+      } else {
+        ctx.arc(x, y, isSel ? 7 : 5, 0, Math.PI * 2);
+      }
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.lineWidth = isSel ? 2.4 : 1.2;
+      ctx.strokeStyle = isSel ? '#ffffff' : 'rgba(0,0,0,.65)';
+      ctx.stroke();
+
+      if (state.names) {
+        ctx.font = isSel ? 'bold 13px sans-serif' : '12px sans-serif';
+        ctx.fillStyle = isSel ? '#ffffff' : 'rgba(223,228,236,.9)';
+        ctx.strokeStyle = 'rgba(16,19,26,.85)';
+        ctx.lineWidth = 3;
+        ctx.strokeText(c.name, x + 8, y + 4);
+        ctx.fillText(c.name, x + 8, y + 4);
+      }
+    }
+
+    // 比例尺：等距圆柱在 latRef 上横纵同尺度，1 度 ≈ 111 km
+    const km500 = (500 / 111) * SCALE;
+    const bx = PAD, by = canvas.height - PAD;
+    ctx.strokeStyle = '#dfe4ec'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + km500, by); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx, by - 5); ctx.lineTo(bx, by + 5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx + km500, by - 5); ctx.lineTo(bx + km500, by + 5); ctx.stroke();
+    ctx.fillStyle = '#dfe4ec'; ctx.font = '12px sans-serif';
+    ctx.fillText('500 km', bx + km500 + 8, by + 4);
+
+    ctx.beginPath();
+    const nx = canvas.width - PAD, ny = PAD + 6;
+    ctx.moveTo(nx, ny - 14); ctx.lineTo(nx - 6, ny + 4); ctx.lineTo(nx + 6, ny + 4); ctx.closePath();
+    ctx.fillStyle = '#e0b060'; ctx.fill();
+    ctx.fillText('N', nx - 4, ny + 20);
+  }
+
+  function pick(evt) {
+    const rect = canvas.getBoundingClientRect();
+    const sx = canvas.width / rect.width, sy = canvas.height / rect.height;
+    const mx = (evt.clientX - rect.left) * sx, my = (evt.clientY - rect.top) * sy;
+    let best = null, bestD = 18 * 18;
+    for (const c of CITIES) {
+      if (!visible(c)) continue;
+      const [x, y] = proj(c.lon, c.lat);
+      const d = (x - mx) ** 2 + (y - my) ** 2;
+      if (d < bestD) { bestD = d; best = c.id; }
+    }
+    if (best) select(best);
+  }
+
+  function select(id) {
+    selected = id;
+    const c = byId.get(id);
+    const prov = EMPIRE.provinces.find((p) => p.seat === id);
+    const rows = [
+      ['城名', c.name],
+      ['今地', c.modern],
+      ['势力', EMPIRE.factions[c.faction].name],
+      ['类型', c.type === 'pass' ? '关隘' : '城池'],
+      ['地形', { mountain: '山地', river: '江河', plain: '平原', coastal: '沿海' }[c.archetype]],
+      ['高差', `${c.reliefM} m`],
+    ];
+    if (prov) rows.push(['州治', `${prov.name}（${prov.desc}）`]);
+    $('detail').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+
+    const ns = (adj.get(id) || []).slice().sort((a, b) => a.kind.localeCompare(b.kind));
+    $('neighbors').innerHTML = ns.length
+      ? ns.map((n) => {
+          const t = byId.get(n.to);
+          const st = LINK_STYLE[n.kind] || LINK_STYLE.road;
+          return `<li><b style="color:${getComputedStyle(document.body).getPropertyValue('--' + t.faction).trim()}">${t.name}</b>` +
+                 `<em>${st.label}${n.note ? ' · ' + n.note : ''}</em></li>`;
+        }).join('')
+      : '<li><em>无通路</em></li>';
+    draw();
+  }
+
+  // 初始化 UI
+  for (const c of CITIES) {
+    const o = document.createElement('option');
+    o.value = c.id; o.label = `${c.name} · ${c.modern}`;
+    $('clist').appendChild(o);
+  }
+  $('legend').innerHTML = Object.entries(EMPIRE.factions).filter(([k]) => k !== 'other')
+    .map(([k, f]) => `<span><i style="background:var(--${k})"></i>${f.name}（${f.ruler}）</span>`).join('');
+  const cnt = {};
+  for (const c of CITIES) cnt[c.faction] = (cnt[c.faction] || 0) + 1;
+  $('counts').innerHTML = Object.entries(EMPIRE.factions).filter(([k]) => cnt[k])
+    .map(([k, f]) => `<dt>${f.name}</dt><dd>${cnt[k]} 城</dd>`).join('') +
+    `<dt>通路</dt><dd>${EMPIRE.links.length} 条</dd>`;
+  $('legend2').innerHTML = Object.values(LINK_STYLE).map((s) =>
+    `<span style="color:${s.color}">━</span> ${s.label}`).join('　');
+
+  canvas.addEventListener('click', pick);
+  $('find').addEventListener('input', (e) => {
+    const q = e.target.value.trim();
+    const c = byId.get(q.toLowerCase()) || CITIES.find((x) => x.name === q);
+    if (c) select(c.id);
+  });
+  for (const [key, el] of [['links', 't-links'], ['rivers', 't-rivers'], ['ranges', 't-ranges'], ['names', 't-names'], ['passes', 't-passes']]) {
+    $(el).addEventListener('change', (e) => { state[key] = e.target.checked; draw(); });
+  }
+  $('f-faction').addEventListener('change', (e) => { state.faction = e.target.value; draw(); });
+  $('reset').addEventListener('click', () => {
+    selected = null;
+    state.faction = ''; $('f-faction').value = '';
+    $('find').value = '';
+    for (const id of ['t-links', 't-rivers', 't-ranges', 't-names', 't-passes']) $(id).checked = true;
+    Object.assign(state, { links: true, rivers: true, ranges: true, names: true, passes: true });
+    $('detail').innerHTML = '<dt>提示</dt><dd class="pick">点击地图上的城池</dd>';
+    $('neighbors').innerHTML = '<li><em>未选中</em></li>';
+    draw();
+  });
+
+  draw();
+})();
+</script>
+</body>
+</html>

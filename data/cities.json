@@ -1,0 +1,1721 @@
+{
+  "_note": "三国城池地形数据表（粗略）。坐标取现代城址中心，WGS-84，两位小数（约 1km 精度，而地图 1 格 ≈ 320m，足够）。archetype 主导地形：mountain=山/峡谷，river=江河水网，plain=平原盆地，coastal=近海。reliefM 为取景范围内真实高差（米，估），生成时乘垂直夸张系数（建议 2.5）换算成世界单位。bearing 方位角：0=北 90=东 180=南 270=西；river.bearing 是河流走向，hills[].bearing 是山体相对城中心的方位。radiusKm 建议取景半径（地图边长的一半）。entries 是通往相邻城市的出口方位。",
+  "_scale": {
+    "tilepointUnits": 128,
+    "tilepointMetersAt60km": 630,
+    "note": "取景直径 30km、96x96 地图时，1 世界单位 ≈ 2.5m，1 格 ≈ 320m；比 320m 窄的河山会被抹平，所以真实数据只定格局。"
+  },
+  "_rules": {
+    "vertical": "worldZ = min(hill.heightM, reliefM) * exaggeration / metersPerUnit。hills[].heightM 是该山真实高度；超过 reliefM 说明它是远景，按 reliefM 封顶，否则会变成一堵墙。",
+    "metersPerUnit": "地图边长 = 2 * radiusKm；metersPerUnit = radiusKm * 2000 / ((tiles - 1) * 128)，tiles 为该图格点数。",
+    "exaggeration": "建议 2.5（真实高差在 316m/格 的尺度上偏平，不夸张看不出山）。",
+    "river": "river.widthM 按 metersPerUnit 折算格数，不足 1 格时按 1 格画；bore 是走向，不保证在地图内笔直。",
+    "entry": "entries 的方位用于放出生点，实际要沿道路落到最近的可行走格。"
+  },
+  "cities": [
+    {
+      "id": "luoyang",
+      "name": "洛阳",
+      "modern": "河南洛阳",
+      "lon": 112.45,
+      "lat": 34.62,
+      "type": "city",
+      "archetype": "river",
+      "reliefM": 150,
+      "radiusKm": 15,
+      "river": {
+        "name": "洛水",
+        "bearing": 90,
+        "offset": 0.22,
+        "widthM": 300
+      },
+      "hills": [
+        {
+          "name": "邙山",
+          "bearing": 0,
+          "heightM": 300
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "E",
+        "S",
+        "W",
+        "N"
+      ],
+      "seed": 101,
+      "faction": "wei"
+    },
+    {
+      "id": "changan",
+      "name": "长安",
+      "modern": "陕西西安",
+      "lon": 108.94,
+      "lat": 34.34,
+      "type": "city",
+      "archetype": "plain",
+      "reliefM": 900,
+      "radiusKm": 15,
+      "river": {
+        "name": "渭水",
+        "bearing": 90,
+        "widthM": 400
+      },
+      "hills": [
+        {
+          "name": "秦岭",
+          "bearing": 180,
+          "heightM": 2000
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "E",
+        "W",
+        "N"
+      ],
+      "seed": 102,
+      "faction": "wei"
+    },
+    {
+      "id": "xuchang",
+      "name": "许昌",
+      "modern": "河南许昌",
+      "lon": 113.85,
+      "lat": 34.04,
+      "type": "city",
+      "archetype": "plain",
+      "reliefM": 40,
+      "radiusKm": 15,
+      "river": {
+        "name": "颍水",
+        "bearing": 135,
+        "widthM": 150
+      },
+      "hills": [],
+      "sea": null,
+      "entries": [
+        "N",
+        "S",
+        "W",
+        "E"
+      ],
+      "seed": 103,
+      "faction": "wei"
+    },
+    {
+      "id": "chenliu",
+      "name": "陈留",
+      "modern": "河南开封",
+      "lon": 114.31,
+      "lat": 34.8,
+      "type": "city",
+      "archetype": "plain",
+      "reliefM": 20,
+      "radiusKm": 15,
+      "river": {
+        "name": "鸿沟",
+        "bearing": 90,
+        "widthM": 120
+      },
+      "hills": [],
+      "sea": null,
+      "entries": [
+        "W",
+        "E",
+        "S",
+        "N"
+      ],
+      "seed": 104,
+      "faction": "wei"
+    },
+    {
+      "id": "puyang",
+      "name": "濮阳",
+      "modern": "河南濮阳",
+      "lon": 115.03,
+      "lat": 35.76,
+      "type": "city",
+      "archetype": "plain",
+      "reliefM": 20,
+      "radiusKm": 15,
+      "river": {
+        "name": "黄河",
+        "bearing": 45,
+        "widthM": 800
+      },
+      "hills": [],
+      "sea": null,
+      "entries": [
+        "S",
+        "N",
+        "W"
+      ],
+      "seed": 105,
+      "faction": "wei"
+    },
+    {
+      "id": "ye",
+      "name": "邺",
+      "modern": "河北临漳",
+      "lon": 114.6,
+      "lat": 36.33,
+      "type": "city",
+      "archetype": "river",
+      "reliefM": 200,
+      "radiusKm": 15,
+      "river": {
+        "name": "漳水",
+        "bearing": 90,
+        "offset": 0.2,
+        "widthM": 300
+      },
+      "hills": [
+        {
+          "name": "太行余脉",
+          "bearing": 270,
+          "heightM": 500
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "S",
+        "N",
+        "W"
+      ],
+      "seed": 106,
+      "faction": "wei"
+    },
+    {
+      "id": "wan",
+      "name": "宛",
+      "modern": "河南南阳",
+      "lon": 112.53,
+      "lat": 33.0,
+      "type": "city",
+      "archetype": "plain",
+      "reliefM": 250,
+      "radiusKm": 15,
+      "river": {
+        "name": "白河",
+        "bearing": 180,
+        "widthM": 250
+      },
+      "hills": [
+        {
+          "name": "伏牛山",
+          "bearing": 0,
+          "heightM": 800
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "N",
+        "S",
+        "E"
+      ],
+      "seed": 107,
+      "faction": "wei"
+    },
+    {
+      "id": "runan",
+      "name": "汝南",
+      "modern": "河南汝南",
+      "lon": 114.36,
+      "lat": 33.0,
+      "type": "city",
+      "archetype": "plain",
+      "reliefM": 40,
+      "radiusKm": 15,
+      "river": {
+        "name": "汝水",
+        "bearing": 135,
+        "widthM": 200
+      },
+      "hills": [],
+      "sea": null,
+      "entries": [
+        "N",
+        "S",
+        "E",
+        "W"
+      ],
+      "seed": 108,
+      "faction": "wei"
+    },
+    {
+      "id": "xiaopei",
+      "name": "小沛",
+      "modern": "江苏沛县",
+      "lon": 116.94,
+      "lat": 34.72,
+      "type": "city",
+      "archetype": "plain",
+      "reliefM": 30,
+      "radiusKm": 15,
+      "river": {
+        "name": "泗水",
+        "bearing": 0,
+        "widthM": 200
+      },
+      "hills": [],
+      "sea": null,
+      "entries": [
+        "S",
+        "E",
+        "W"
+      ],
+      "seed": 109,
+      "faction": "wei"
+    },
+    {
+      "id": "xiapi",
+      "name": "下邳",
+      "modern": "江苏邳州",
+      "lon": 117.96,
+      "lat": 34.31,
+      "type": "city",
+      "archetype": "river",
+      "reliefM": 40,
+      "radiusKm": 15,
+      "river": {
+        "name": "泗水沂水",
+        "bearing": 0,
+        "widthM": 250
+      },
+      "hills": [],
+      "sea": null,
+      "entries": [
+        "N",
+        "S",
+        "E"
+      ],
+      "seed": 110,
+      "faction": "wei"
+    },
+    {
+      "id": "pengcheng",
+      "name": "徐州",
+      "modern": "江苏徐州",
+      "lon": 117.18,
+      "lat": 34.26,
+      "type": "city",
+      "archetype": "plain",
+      "reliefM": 150,
+      "radiusKm": 15,
+      "river": {
+        "name": "泗水",
+        "bearing": 0,
+        "widthM": 200
+      },
+      "hills": [
+        {
+          "name": "云龙山",
+          "bearing": 180,
+          "heightM": 140
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "W",
+        "E",
+        "S",
+        "N"
+      ],
+      "seed": 111,
+      "faction": "wei"
+    },
+    {
+      "id": "beihai",
+      "name": "北海",
+      "modern": "山东潍坊",
+      "lon": 119.16,
+      "lat": 36.71,
+      "type": "city",
+      "archetype": "plain",
+      "reliefM": 30,
+      "radiusKm": 15,
+      "river": {
+        "name": "白浪河",
+        "bearing": 0,
+        "widthM": 100
+      },
+      "hills": [],
+      "sea": null,
+      "entries": [
+        "W",
+        "E",
+        "S"
+      ],
+      "seed": 112,
+      "faction": "wei"
+    },
+    {
+      "id": "pingyuan",
+      "name": "平原",
+      "modern": "山东平原",
+      "lon": 116.43,
+      "lat": 37.16,
+      "type": "city",
+      "archetype": "river",
+      "reliefM": 20,
+      "radiusKm": 15,
+      "river": {
+        "name": "黄河",
+        "bearing": 45,
+        "offset": -0.25,
+        "widthM": 600
+      },
+      "hills": [],
+      "sea": null,
+      "entries": [
+        "S",
+        "N",
+        "E"
+      ],
+      "seed": 113,
+      "faction": "wei"
+    },
+    {
+      "id": "nanpi",
+      "name": "南皮",
+      "modern": "河北南皮",
+      "lon": 116.7,
+      "lat": 38.04,
+      "type": "city",
+      "archetype": "plain",
+      "reliefM": 20,
+      "radiusKm": 15,
+      "river": {
+        "name": "漳卫",
+        "bearing": 0,
+        "widthM": 150
+      },
+      "hills": [],
+      "sea": null,
+      "entries": [
+        "S",
+        "W",
+        "E"
+      ],
+      "seed": 114,
+      "faction": "wei"
+    },
+    {
+      "id": "jinyang",
+      "name": "晋阳",
+      "modern": "山西太原",
+      "lon": 112.55,
+      "lat": 37.87,
+      "type": "city",
+      "archetype": "mountain",
+      "reliefM": 500,
+      "radiusKm": 15,
+      "river": {
+        "name": "汾水",
+        "bearing": 180,
+        "widthM": 300
+      },
+      "hills": [
+        {
+          "name": "西山",
+          "bearing": 270,
+          "heightM": 800
+        },
+        {
+          "name": "系舟山",
+          "bearing": 90,
+          "heightM": 900
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "S",
+        "N"
+      ],
+      "seed": 115,
+      "faction": "wei"
+    },
+    {
+      "id": "shangdang",
+      "name": "上党",
+      "modern": "山西长治",
+      "lon": 113.12,
+      "lat": 36.2,
+      "type": "city",
+      "archetype": "mountain",
+      "reliefM": 600,
+      "radiusKm": 15,
+      "river": {
+        "name": "浊漳水",
+        "bearing": 90,
+        "widthM": 120
+      },
+      "hills": [
+        {
+          "name": "太行",
+          "bearing": 90,
+          "heightM": 1200
+        },
+        {
+          "name": "太岳",
+          "bearing": 270,
+          "heightM": 1000
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "S",
+        "N"
+      ],
+      "seed": 116,
+      "faction": "wei"
+    },
+    {
+      "id": "henei",
+      "name": "河内",
+      "modern": "河南沁阳",
+      "lon": 112.95,
+      "lat": 35.09,
+      "type": "city",
+      "archetype": "mountain",
+      "reliefM": 300,
+      "radiusKm": 15,
+      "river": {
+        "name": "沁水",
+        "bearing": 180,
+        "widthM": 250
+      },
+      "hills": [
+        {
+          "name": "太行",
+          "bearing": 0,
+          "heightM": 900
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "S",
+        "E"
+      ],
+      "seed": 117,
+      "faction": "wei"
+    },
+    {
+      "id": "hongnong",
+      "name": "弘农",
+      "modern": "河南灵宝",
+      "lon": 110.89,
+      "lat": 34.52,
+      "type": "city",
+      "archetype": "mountain",
+      "reliefM": 500,
+      "radiusKm": 15,
+      "river": {
+        "name": "黄河",
+        "bearing": 90,
+        "widthM": 500
+      },
+      "hills": [
+        {
+          "name": "崤山",
+          "bearing": 180,
+          "heightM": 900
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "E",
+        "W"
+      ],
+      "seed": 118,
+      "faction": "wei"
+    },
+    {
+      "id": "tianshui",
+      "name": "天水",
+      "modern": "甘肃天水",
+      "lon": 105.72,
+      "lat": 34.58,
+      "type": "city",
+      "archetype": "mountain",
+      "reliefM": 600,
+      "radiusKm": 15,
+      "river": {
+        "name": "渭水",
+        "bearing": 90,
+        "widthM": 200
+      },
+      "hills": [
+        {
+          "name": "麦积山",
+          "bearing": 90,
+          "heightM": 700
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "E",
+        "W",
+        "S"
+      ],
+      "seed": 119,
+      "faction": "wei"
+    },
+    {
+      "id": "wuwei",
+      "name": "武威",
+      "modern": "甘肃武威",
+      "lon": 102.64,
+      "lat": 37.93,
+      "type": "city",
+      "archetype": "plain",
+      "reliefM": 150,
+      "radiusKm": 15,
+      "river": {
+        "name": "石羊河",
+        "bearing": 0,
+        "widthM": 80
+      },
+      "hills": [
+        {
+          "name": "祁连山",
+          "bearing": 180,
+          "heightM": 2500
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "E",
+        "W"
+      ],
+      "seed": 120,
+      "faction": "wei"
+    },
+    {
+      "id": "anding",
+      "name": "安定",
+      "modern": "甘肃镇原",
+      "lon": 107.03,
+      "lat": 35.7,
+      "type": "city",
+      "archetype": "mountain",
+      "reliefM": 250,
+      "radiusKm": 15,
+      "river": {
+        "name": "泾水",
+        "bearing": 180,
+        "widthM": 120
+      },
+      "hills": [],
+      "sea": null,
+      "entries": [
+        "S",
+        "N",
+        "E"
+      ],
+      "seed": 121,
+      "faction": "wei"
+    },
+    {
+      "id": "ji",
+      "name": "蓟",
+      "modern": "北京",
+      "lon": 116.4,
+      "lat": 39.9,
+      "type": "city",
+      "archetype": "plain",
+      "reliefM": 200,
+      "radiusKm": 15,
+      "river": {
+        "name": "永定河",
+        "bearing": 135,
+        "widthM": 300
+      },
+      "hills": [
+        {
+          "name": "燕山",
+          "bearing": 0,
+          "heightM": 1000
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "S",
+        "N",
+        "E"
+      ],
+      "seed": 122,
+      "faction": "wei"
+    },
+    {
+      "id": "beiping",
+      "name": "北平",
+      "modern": "河北丰润",
+      "lon": 118.16,
+      "lat": 39.83,
+      "type": "city",
+      "archetype": "plain",
+      "reliefM": 200,
+      "radiusKm": 15,
+      "river": {
+        "name": "还乡河",
+        "bearing": 180,
+        "widthM": 100
+      },
+      "hills": [
+        {
+          "name": "燕山",
+          "bearing": 0,
+          "heightM": 600
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "W",
+        "E"
+      ],
+      "seed": 123,
+      "faction": "wei"
+    },
+    {
+      "id": "xiangping",
+      "name": "襄平",
+      "modern": "辽宁辽阳",
+      "lon": 123.17,
+      "lat": 41.27,
+      "type": "city",
+      "archetype": "river",
+      "reliefM": 250,
+      "radiusKm": 15,
+      "river": {
+        "name": "太子河",
+        "bearing": 90,
+        "widthM": 300
+      },
+      "hills": [
+        {
+          "name": "千山",
+          "bearing": 180,
+          "heightM": 700
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "S",
+        "N"
+      ],
+      "seed": 124,
+      "faction": "wei"
+    },
+    {
+      "id": "dai",
+      "name": "代县",
+      "modern": "山西代县",
+      "lon": 112.96,
+      "lat": 39.07,
+      "type": "city",
+      "archetype": "mountain",
+      "reliefM": 900,
+      "radiusKm": 15,
+      "river": {
+        "name": "滹沱河",
+        "bearing": 180,
+        "widthM": 150
+      },
+      "hills": [
+        {
+          "name": "恒山",
+          "bearing": 90,
+          "heightM": 1800
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "S",
+        "N"
+      ],
+      "seed": 125,
+      "faction": "wei"
+    },
+    {
+      "id": "hanzhong",
+      "name": "汉中",
+      "modern": "陕西汉中",
+      "lon": 107.02,
+      "lat": 33.07,
+      "type": "city",
+      "archetype": "river",
+      "reliefM": 700,
+      "radiusKm": 15,
+      "river": {
+        "name": "汉水",
+        "bearing": 90,
+        "widthM": 300
+      },
+      "hills": [
+        {
+          "name": "秦岭",
+          "bearing": 0,
+          "heightM": 1800
+        },
+        {
+          "name": "巴山",
+          "bearing": 180,
+          "heightM": 1500
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "E",
+        "W",
+        "S"
+      ],
+      "seed": 126,
+      "faction": "shu"
+    },
+    {
+      "id": "shangyong",
+      "name": "上庸",
+      "modern": "湖北竹山",
+      "lon": 110.23,
+      "lat": 32.23,
+      "type": "city",
+      "archetype": "mountain",
+      "reliefM": 800,
+      "radiusKm": 15,
+      "river": {
+        "name": "堵河",
+        "bearing": 0,
+        "widthM": 120
+      },
+      "hills": [
+        {
+          "name": "大巴山",
+          "bearing": 180,
+          "heightM": 1400
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "E",
+        "W"
+      ],
+      "seed": 127,
+      "faction": "wei"
+    },
+    {
+      "id": "chengdu",
+      "name": "成都",
+      "modern": "四川成都",
+      "lon": 104.07,
+      "lat": 30.66,
+      "type": "city",
+      "archetype": "plain",
+      "reliefM": 100,
+      "radiusKm": 15,
+      "river": {
+        "name": "岷江",
+        "bearing": 180,
+        "offset": -0.2,
+        "widthM": 300
+      },
+      "hills": [
+        {
+          "name": "龙门山",
+          "bearing": 270,
+          "heightM": 2000
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "N",
+        "S",
+        "E"
+      ],
+      "seed": 128,
+      "faction": "shu"
+    },
+    {
+      "id": "zitong",
+      "name": "梓潼",
+      "modern": "四川梓潼",
+      "lon": 105.16,
+      "lat": 31.64,
+      "type": "city",
+      "archetype": "mountain",
+      "reliefM": 400,
+      "radiusKm": 15,
+      "river": {
+        "name": "潼江",
+        "bearing": 90,
+        "widthM": 100
+      },
+      "hills": [
+        {
+          "name": "剑门山",
+          "bearing": 0,
+          "heightM": 900
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "N",
+        "S"
+      ],
+      "seed": 129,
+      "faction": "shu"
+    },
+    {
+      "id": "jiangzhou",
+      "name": "江州",
+      "modern": "重庆",
+      "lon": 106.55,
+      "lat": 29.56,
+      "type": "city",
+      "archetype": "mountain",
+      "reliefM": 400,
+      "radiusKm": 15,
+      "river": {
+        "name": "长江嘉陵江",
+        "bearing": 90,
+        "widthM": 600
+      },
+      "hills": [],
+      "sea": null,
+      "entries": [
+        "W",
+        "E",
+        "N"
+      ],
+      "seed": 130,
+      "faction": "shu"
+    },
+    {
+      "id": "yongan",
+      "name": "永安",
+      "modern": "重庆奉节",
+      "lon": 109.46,
+      "lat": 31.02,
+      "type": "city",
+      "archetype": "mountain",
+      "reliefM": 1000,
+      "radiusKm": 15,
+      "river": {
+        "name": "长江",
+        "bearing": 90,
+        "widthM": 400
+      },
+      "hills": [
+        {
+          "name": "瞿塘峡",
+          "bearing": 90,
+          "heightM": 1200
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "W",
+        "E"
+      ],
+      "seed": 131,
+      "faction": "shu"
+    },
+    {
+      "id": "jianning",
+      "name": "建宁",
+      "modern": "云南曲靖",
+      "lon": 103.8,
+      "lat": 25.49,
+      "type": "city",
+      "archetype": "plain",
+      "reliefM": 300,
+      "radiusKm": 15,
+      "river": {
+        "name": "南盘江",
+        "bearing": 180,
+        "widthM": 100
+      },
+      "hills": [],
+      "sea": null,
+      "entries": [
+        "N",
+        "W"
+      ],
+      "seed": 132,
+      "faction": "shu"
+    },
+    {
+      "id": "yunnan",
+      "name": "云南",
+      "modern": "云南祥云",
+      "lon": 100.55,
+      "lat": 25.48,
+      "type": "city",
+      "archetype": "plain",
+      "reliefM": 400,
+      "radiusKm": 15,
+      "river": null,
+      "hills": [
+        {
+          "name": "苍山余脉",
+          "bearing": 270,
+          "heightM": 1200
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "E",
+        "W"
+      ],
+      "seed": 133,
+      "faction": "shu"
+    },
+    {
+      "id": "jiaozhi",
+      "name": "交趾",
+      "modern": "越南河内",
+      "lon": 105.85,
+      "lat": 21.03,
+      "type": "city",
+      "archetype": "river",
+      "reliefM": 30,
+      "radiusKm": 15,
+      "river": {
+        "name": "红河",
+        "bearing": 135,
+        "widthM": 800
+      },
+      "hills": [],
+      "sea": null,
+      "entries": [
+        "N",
+        "S"
+      ],
+      "seed": 134,
+      "faction": "wu"
+    },
+    {
+      "id": "xiangyang",
+      "name": "襄阳",
+      "modern": "湖北襄阳",
+      "lon": 112.14,
+      "lat": 32.04,
+      "type": "city",
+      "archetype": "river",
+      "reliefM": 200,
+      "radiusKm": 15,
+      "river": {
+        "name": "汉水",
+        "bearing": 90,
+        "offset": 0.22,
+        "widthM": 600
+      },
+      "hills": [
+        {
+          "name": "岘山",
+          "bearing": 180,
+          "heightM": 200
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "N",
+        "S",
+        "W",
+        "E"
+      ],
+      "seed": 135,
+      "faction": "wei"
+    },
+    {
+      "id": "jiangling",
+      "name": "江陵",
+      "modern": "湖北荆州",
+      "lon": 112.24,
+      "lat": 30.33,
+      "type": "city",
+      "archetype": "river",
+      "reliefM": 40,
+      "radiusKm": 15,
+      "river": {
+        "name": "长江",
+        "bearing": 90,
+        "offset": 0.22,
+        "widthM": 1200
+      },
+      "hills": [],
+      "sea": null,
+      "entries": [
+        "W",
+        "E",
+        "N",
+        "S"
+      ],
+      "seed": 136,
+      "faction": "wu"
+    },
+    {
+      "id": "jiangxia",
+      "name": "江夏",
+      "modern": "湖北武汉",
+      "lon": 114.3,
+      "lat": 30.59,
+      "type": "city",
+      "archetype": "river",
+      "reliefM": 150,
+      "radiusKm": 15,
+      "river": {
+        "name": "长江汉水",
+        "bearing": 90,
+        "offset": -0.15,
+        "widthM": 1200
+      },
+      "hills": [
+        {
+          "name": "龟山",
+          "bearing": 270,
+          "heightM": 90
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "N",
+        "S",
+        "E",
+        "W"
+      ],
+      "seed": 137,
+      "faction": "wu"
+    },
+    {
+      "id": "chaisang",
+      "name": "柴桑",
+      "modern": "江西九江",
+      "lon": 115.99,
+      "lat": 29.71,
+      "type": "city",
+      "archetype": "river",
+      "reliefM": 900,
+      "radiusKm": 15,
+      "river": {
+        "name": "长江",
+        "bearing": 45,
+        "offset": -0.22,
+        "widthM": 1500
+      },
+      "hills": [
+        {
+          "name": "庐山",
+          "bearing": 180,
+          "heightM": 1474
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "W",
+        "E",
+        "S"
+      ],
+      "seed": 138,
+      "faction": "wu"
+    },
+    {
+      "id": "changsha",
+      "name": "长沙",
+      "modern": "湖南长沙",
+      "lon": 112.94,
+      "lat": 28.23,
+      "type": "city",
+      "archetype": "river",
+      "reliefM": 300,
+      "radiusKm": 15,
+      "river": {
+        "name": "湘江",
+        "bearing": 0,
+        "offset": -0.22,
+        "widthM": 1000
+      },
+      "hills": [
+        {
+          "name": "岳麓山",
+          "bearing": 270,
+          "heightM": 300
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "N",
+        "S",
+        "E",
+        "W"
+      ],
+      "seed": 139,
+      "faction": "wu"
+    },
+    {
+      "id": "wuling",
+      "name": "武陵",
+      "modern": "湖南常德",
+      "lon": 111.7,
+      "lat": 29.03,
+      "type": "city",
+      "archetype": "river",
+      "reliefM": 80,
+      "radiusKm": 15,
+      "river": {
+        "name": "沅水",
+        "bearing": 90,
+        "widthM": 500
+      },
+      "hills": [],
+      "sea": null,
+      "entries": [
+        "E",
+        "W",
+        "N",
+        "S"
+      ],
+      "seed": 140,
+      "faction": "wu"
+    },
+    {
+      "id": "lingling",
+      "name": "零陵",
+      "modern": "湖南永州",
+      "lon": 111.61,
+      "lat": 26.42,
+      "type": "city",
+      "archetype": "river",
+      "reliefM": 300,
+      "radiusKm": 15,
+      "river": {
+        "name": "潇水",
+        "bearing": 0,
+        "widthM": 400
+      },
+      "hills": [
+        {
+          "name": "都庞岭",
+          "bearing": 270,
+          "heightM": 800
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "N",
+        "S",
+        "E"
+      ],
+      "seed": 141,
+      "faction": "wu"
+    },
+    {
+      "id": "guiyang",
+      "name": "桂阳",
+      "modern": "湖南郴州",
+      "lon": 113.02,
+      "lat": 25.77,
+      "type": "city",
+      "archetype": "mountain",
+      "reliefM": 500,
+      "radiusKm": 15,
+      "river": {
+        "name": "耒水",
+        "bearing": 0,
+        "widthM": 150
+      },
+      "hills": [
+        {
+          "name": "南岭",
+          "bearing": 180,
+          "heightM": 1000
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "N",
+        "S"
+      ],
+      "seed": 142,
+      "faction": "wu"
+    },
+    {
+      "id": "shouchun",
+      "name": "寿春",
+      "modern": "安徽寿县",
+      "lon": 116.79,
+      "lat": 32.58,
+      "type": "city",
+      "archetype": "river",
+      "reliefM": 200,
+      "radiusKm": 15,
+      "river": {
+        "name": "淮河淝水",
+        "bearing": 90,
+        "offset": 0.22,
+        "widthM": 600
+      },
+      "hills": [
+        {
+          "name": "八公山",
+          "bearing": 0,
+          "heightM": 240
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "N",
+        "S",
+        "E",
+        "W"
+      ],
+      "seed": 143,
+      "faction": "wei"
+    },
+    {
+      "id": "hefei",
+      "name": "合肥",
+      "modern": "安徽合肥",
+      "lon": 117.28,
+      "lat": 31.86,
+      "type": "city",
+      "archetype": "plain",
+      "reliefM": 100,
+      "radiusKm": 15,
+      "river": null,
+      "hills": [],
+      "sea": null,
+      "entries": [
+        "N",
+        "S",
+        "E",
+        "W"
+      ],
+      "seed": 144,
+      "faction": "wei"
+    },
+    {
+      "id": "jianye",
+      "name": "建业",
+      "modern": "江苏南京",
+      "lon": 118.78,
+      "lat": 32.04,
+      "type": "city",
+      "archetype": "river",
+      "reliefM": 400,
+      "radiusKm": 15,
+      "river": {
+        "name": "长江",
+        "bearing": 45,
+        "offset": -0.25,
+        "widthM": 1500
+      },
+      "hills": [
+        {
+          "name": "钟山",
+          "bearing": 90,
+          "heightM": 448
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "W",
+        "E",
+        "N",
+        "S"
+      ],
+      "seed": 145,
+      "faction": "wu"
+    },
+    {
+      "id": "wu",
+      "name": "吴",
+      "modern": "江苏苏州",
+      "lon": 120.62,
+      "lat": 31.3,
+      "type": "city",
+      "archetype": "river",
+      "reliefM": 50,
+      "radiusKm": 15,
+      "river": {
+        "name": "吴淞江水网",
+        "bearing": 90,
+        "widthM": 200
+      },
+      "hills": [],
+      "sea": null,
+      "entries": [
+        "W",
+        "N",
+        "S"
+      ],
+      "seed": 146,
+      "faction": "wu"
+    },
+    {
+      "id": "kuaiji",
+      "name": "会稽",
+      "modern": "浙江绍兴",
+      "lon": 120.58,
+      "lat": 30.0,
+      "type": "city",
+      "archetype": "river",
+      "reliefM": 400,
+      "radiusKm": 15,
+      "river": {
+        "name": "鉴湖",
+        "bearing": 90,
+        "widthM": 300
+      },
+      "hills": [
+        {
+          "name": "会稽山",
+          "bearing": 180,
+          "heightM": 700
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "N",
+        "W",
+        "E"
+      ],
+      "seed": 147,
+      "faction": "wu"
+    },
+    {
+      "id": "yuzhang",
+      "name": "豫章",
+      "modern": "江西南昌",
+      "lon": 115.89,
+      "lat": 28.68,
+      "type": "city",
+      "archetype": "river",
+      "reliefM": 100,
+      "radiusKm": 15,
+      "river": {
+        "name": "赣江",
+        "bearing": 0,
+        "widthM": 800
+      },
+      "hills": [],
+      "sea": null,
+      "entries": [
+        "N",
+        "S",
+        "E",
+        "W"
+      ],
+      "seed": 148,
+      "faction": "wu"
+    },
+    {
+      "id": "lujiang",
+      "name": "庐江",
+      "modern": "安徽庐江",
+      "lon": 117.29,
+      "lat": 31.25,
+      "type": "city",
+      "archetype": "plain",
+      "reliefM": 100,
+      "radiusKm": 15,
+      "river": null,
+      "hills": [
+        {
+          "name": "冶父山",
+          "bearing": 90,
+          "heightM": 300
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "N",
+        "S",
+        "E"
+      ],
+      "seed": 149,
+      "faction": "wei"
+    },
+    {
+      "id": "qiaoxian",
+      "name": "谯县",
+      "modern": "安徽亳州",
+      "lon": 115.78,
+      "lat": 33.87,
+      "type": "city",
+      "archetype": "plain",
+      "reliefM": 30,
+      "radiusKm": 15,
+      "river": {
+        "name": "涡水",
+        "bearing": 135,
+        "widthM": 150
+      },
+      "hills": [],
+      "sea": null,
+      "entries": [
+        "N",
+        "S",
+        "E",
+        "W"
+      ],
+      "seed": 150,
+      "faction": "wei"
+    },
+    {
+      "id": "xinye",
+      "name": "新野",
+      "modern": "河南新野",
+      "lon": 112.36,
+      "lat": 32.52,
+      "type": "city",
+      "archetype": "plain",
+      "reliefM": 30,
+      "radiusKm": 15,
+      "river": {
+        "name": "白河",
+        "bearing": 180,
+        "widthM": 200
+      },
+      "hills": [],
+      "sea": null,
+      "entries": [
+        "N",
+        "S",
+        "E"
+      ],
+      "seed": 151,
+      "faction": "wei"
+    },
+    {
+      "id": "guangling",
+      "name": "广陵",
+      "modern": "江苏扬州",
+      "lon": 119.42,
+      "lat": 32.39,
+      "type": "city",
+      "archetype": "coastal",
+      "reliefM": 20,
+      "radiusKm": 15,
+      "river": {
+        "name": "长江邗沟",
+        "bearing": 90,
+        "widthM": 1500
+      },
+      "hills": [],
+      "sea": {
+        "bearing": 90
+      },
+      "entries": [
+        "E",
+        "N",
+        "W"
+      ],
+      "seed": 152,
+      "faction": "wei"
+    },
+    {
+      "id": "nanhai",
+      "name": "南海",
+      "modern": "广东广州",
+      "lon": 113.26,
+      "lat": 23.13,
+      "type": "city",
+      "archetype": "river",
+      "reliefM": 300,
+      "radiusKm": 15,
+      "river": {
+        "name": "珠江",
+        "bearing": 135,
+        "widthM": 800
+      },
+      "hills": [
+        {
+          "name": "白云山",
+          "bearing": 0,
+          "heightM": 380
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "N",
+        "W"
+      ],
+      "seed": 153,
+      "faction": "wu"
+    },
+    {
+      "id": "hulao",
+      "name": "虎牢关",
+      "modern": "河南荥阳",
+      "lon": 113.38,
+      "lat": 34.83,
+      "type": "pass",
+      "archetype": "mountain",
+      "reliefM": 300,
+      "radiusKm": 8,
+      "river": {
+        "name": "黄河",
+        "bearing": 90,
+        "widthM": 500
+      },
+      "hills": [
+        {
+          "name": "嵩山余脉",
+          "bearing": 180,
+          "heightM": 600
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "E",
+        "W"
+      ],
+      "seed": 201,
+      "faction": "wei"
+    },
+    {
+      "id": "tongguan",
+      "name": "潼关",
+      "modern": "陕西潼关",
+      "lon": 110.24,
+      "lat": 34.55,
+      "type": "pass",
+      "archetype": "mountain",
+      "reliefM": 400,
+      "radiusKm": 8,
+      "river": {
+        "name": "黄河",
+        "bearing": 0,
+        "widthM": 500
+      },
+      "hills": [
+        {
+          "name": "崤山",
+          "bearing": 180,
+          "heightM": 800
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "E",
+        "W"
+      ],
+      "seed": 202,
+      "faction": "wei"
+    },
+    {
+      "id": "jiange",
+      "name": "剑阁",
+      "modern": "四川剑阁",
+      "lon": 105.45,
+      "lat": 32.29,
+      "type": "pass",
+      "archetype": "mountain",
+      "reliefM": 600,
+      "radiusKm": 8,
+      "river": null,
+      "hills": [
+        {
+          "name": "剑门山",
+          "bearing": 90,
+          "heightM": 900
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "N",
+        "S"
+      ],
+      "seed": 203,
+      "faction": "shu"
+    },
+    {
+      "id": "wuguan",
+      "name": "武关",
+      "modern": "陕西丹凤",
+      "lon": 110.34,
+      "lat": 33.71,
+      "type": "pass",
+      "archetype": "mountain",
+      "reliefM": 500,
+      "radiusKm": 8,
+      "river": {
+        "name": "丹江",
+        "bearing": 90,
+        "widthM": 100
+      },
+      "hills": [
+        {
+          "name": "秦岭",
+          "bearing": 0,
+          "heightM": 1000
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "E",
+        "W"
+      ],
+      "seed": 204,
+      "faction": "wei"
+    },
+    {
+      "id": "yangguan",
+      "name": "阳平关",
+      "modern": "陕西勉县",
+      "lon": 106.66,
+      "lat": 33.15,
+      "type": "pass",
+      "archetype": "mountain",
+      "reliefM": 700,
+      "radiusKm": 8,
+      "river": {
+        "name": "汉水",
+        "bearing": 90,
+        "widthM": 200
+      },
+      "hills": [
+        {
+          "name": "秦岭",
+          "bearing": 0,
+          "heightM": 1200
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "E",
+        "W"
+      ],
+      "seed": 205,
+      "faction": "shu"
+    },
+    {
+      "id": "jieting",
+      "name": "街亭",
+      "modern": "甘肃秦安",
+      "lon": 105.66,
+      "lat": 35.02,
+      "type": "pass",
+      "archetype": "mountain",
+      "reliefM": 400,
+      "radiusKm": 8,
+      "river": null,
+      "hills": [
+        {
+          "name": "陇山",
+          "bearing": 0,
+          "heightM": 800
+        }
+      ],
+      "sea": null,
+      "entries": [
+        "E",
+        "W"
+      ],
+      "seed": 206,
+      "faction": "wei"
+    }
+  ]
+}

@@ -12,4 +12,8 @@ tmp/
 *.w3m
 *.w3n
 *.mpq
-data/
+
+# data/ holds extracted map dumps; the preview source tables are kept
+data/*
+!data/cities.json
+!data/empire.json
